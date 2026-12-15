@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TypeFlow · 字流中英文打字練習平臺</title>
+  <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導覽列 -->
+    <header class="topbar">
+      <div class="brand" id="brandHome" role="button" tabindex="0" title="回到練習頁">
+        <span class="brand-mark" aria-hidden="true">⌘</span>
+        <div class="brand-text">
+          <span class="brand-name">TypeFlow</span>
+          <span class="brand-sub">字流中英文打字</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="主導覽">
+        <button class="nav-tab active" data-view="practice">打字練習</button>
+        <button class="nav-tab" data-view="history">練習紀錄</button>
+        <button class="nav-tab" data-view="leaderboard">排行榜</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="fontDownBtn" title="縮小文字">A−</button>
+        <button class="icon-btn" id="fontUpBtn" title="放大文字">A+</button>
+        <button class="icon-btn" id="warmupToggleBtn" title="開考前輸入法暖身檢測 開／關" aria-pressed="true">
+          <span class="icon-label">🛡️</span>
+        </button>
+        <button class="icon-btn" id="soundToggleBtn" title="切換按鍵音效" aria-pressed="true">
+          <span class="icon-label" id="soundIcon">🔊</span>
+        </button>
+        <button class="icon-btn" id="keyboardToggleBtn" title="顯示／隱藏虛擬鍵盤" aria-pressed="true">
+          <span class="icon-label">⌨️</span>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="切換深色／淺色主題">
+          <span class="icon-label" id="themeIcon">☀️</span>
+        </button>
+        <button class="account-btn" id="authOpenBtn">
+          <span class="status-dot" id="backendStatusDot"></span>
+          <span id="accountLabel">訪客（本機）</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="main-content">
+      <!-- ======================== 視圖 1：打字練習 ======================== -->
+      <section id="view-practice" class="view active">
+        <!-- 控制工具列 -->
+        <div class="control-bar">
+          <div class="control-group" aria-label="語言切換">
+            <span class="control-label">語言</span>
+            <div class="segmented" id="langSelector">
+              <button class="seg-btn active" data-lang="zh-TW">繁體中文</button>
+              <button class="seg-btn" data-lang="zh-CN">简体中文</button>
+              <button class="seg-btn" data-lang="en">English</button>
+            </div>
+          </div>
+
+          <div class="control-group" aria-label="題庫分類">
+            <span class="control-label">題庫</span>
+            <div class="segmented" id="categorySelector"></div>
+          </div>
+
+          <div class="control-group" aria-label="練習模式">
+            <span class="control-label">模式</span>
+            <div class="segmented" id="modeSelector">
+              <button class="seg-btn" data-mode="time" data-duration="30">30秒</button>
+              <button class="seg-btn active" data-mode="time" data-duration="60">60秒</button>
+              <button class="seg-btn" data-mode="time" data-duration="120">120秒</button>
+              <button class="seg-btn" data-mode="passage" data-duration="0">整篇</button>
+            </div>
+          </div>
+
+          <div class="control-group" id="assistControlGroup" aria-label="中文拼音提示">
+            <span class="control-label">拼音提示</span>
+            <div class="segmented" id="assistSelector">
+              <button class="seg-btn" data-assist="none">關閉</button>
+              <button class="seg-btn active" data-assist="pinyin">開啟</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 古詩詞 / 多篇文章選篇面板 -->
+        <section class="picker-panel hidden" id="passagePickerPanel" aria-label="選擇練習文章">
+          <div class="picker-header">
+            <div class="picker-title-wrap">
+              <span class="picker-icon" aria-hidden="true">📜</span>
+              <h3 class="picker-title" id="pickerPanelTitle">選擇古詩詞（共 24 首，點選一首開始練習）</h3>
+            </div>
+            <button type="button" class="ghost-btn picker-toggle-btn" id="pickerCollapseBtn">收合選單 ▲</button>
+          </div>
+          <div class="picker-grid" id="passagePickerGrid"></div>
+        </section>
+
+        <!-- 即時數據 HUD -->
+        <div class="hud-grid">
+          <div class="hud-card hud-primary">
+            <div class="hud-title" id="speedUnitLabel">速度（字/分）</div>
+            <div class="hud-value" id="liveSpeed">0</div>
+            <div class="hud-sub" id="liveSecondarySpeed">0 WPM</div>
+          </div>
+          <div class="hud-card">
+            <div class="hud-title">準確率</div>
+            <div class="hud-value" id="liveAccuracy">100%</div>
+            <div class="hud-sub" id="liveCharsSummary">0 / 0 字</div>
+          </div>
+          <div class="hud-card">
+            <div class="hud-title" id="timerTitle">剩餘時間</div>
+            <div class="hud-value" id="liveTimer">60s</div>
+            <div class="hud-sub" id="liveProgressText">進度 0%</div>
+          </div>
+          <div class="hud-card">
+            <div class="hud-title">錯字 / 漏字</div>
+            <div class="hud-value" id="liveErrors">0 / 0</div>
+            <div class="hud-sub" id="imeStatusText">就緒 · 點擊下方開始</div>
+          </div>
+        </div>
+
+        <!-- 打字核心卡片 -->
+        <div class="typing-card" id="typingCard">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressBar"></div>
+          </div>
+
+          <div class="typing-card-header">
+            <div class="passage-meta">
+              <span class="passage-badge" id="passageBadge">繁體中文 · 古詩詞</span>
+              <h2 class="passage-title" id="passageTitle">載入中...</h2>
+              <span class="combo-pill hidden" id="comboPill">🔥 0 連擊</span>
+            </div>
+            <div class="passage-actions">
+              <button class="ghost-btn hidden" id="togglePickerBtn" title="選擇指定詩詞或文章">📚 選篇</button>
+              <button class="ghost-btn" id="customTextBtn" title="貼上或匯入自己想練的文章">✎ 自訂文本</button>
+              <button class="ghost-btn" id="nextPassageBtn" title="切換下一篇文章">↻ 換一篇</button>
+              <button class="ghost-btn accent-ghost" id="restartBtn" title="重新開始 (Esc)">⟲ 重來</button>
+            </div>
+          </div>
+
+          <!-- 防作弊即時警告橫幅 -->
+          <div class="anticheat-toast hidden" id="antiCheatToast" role="alert"></div>
+
+          <!-- 即時指法與拆碼指引列 -->
+          <div class="guide-bar" id="guideBar">
+            <div class="guide-char-box" id="guideCharBox">字</div>
+            <div class="guide-chips" id="guideChips"></div>
+            <div class="guide-instruction" id="guideInstruction">準備開始練習...</div>
+          </div>
+
+          <!-- 打字區域 -->
+          <div class="typing-stage" id="typingStage" tabindex="0" aria-label="打字練習輸入區">
+            <input
+              type="text"
+              id="imeInput"
+              class="ime-input"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-label="實際鍵盤輸入欄位"
+            />
+            <div class="ime-bubble hidden" id="imeBubble" aria-live="polite"></div>
+            <div class="text-viewport" id="textViewport">
+              <div class="text-display" id="textDisplay"></div>
+            </div>
+
+            <!-- 開考前輸入法暖身檢測覆蓋層 -->
+            <div class="warmup-overlay hidden" id="warmupOverlay">
+              <div class="warmup-card">
+                <div class="warmup-badge">開考前輸入法檢測</div>
+                <p class="warmup-prompt" id="warmupPrompt">
+                  請先輸入 <strong id="warmupTargetWord">學習</strong>，確認系統輸入法已切換正確
+                </p>
+                <div class="warmup-input-row">
+                  <input
+                    type="text"
+                    id="warmupInput"
+                    class="warmup-input"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="在此試打驗證詞..."
+                  />
+                  <button type="button" class="ghost-btn" id="skipWarmupBtn">略過直接開始</button>
+                </div>
+                <div class="warmup-hint" id="warmupFeedback">確認無誤後將自動進入正式練習（也可按右上角 🛡️ 關閉檢測）</div>
+              </div>
+            </div>
+
+            <div class="focus-overlay hidden" id="focusOverlay">
+              <div class="focus-pill">點擊此處繼續打字</div>
+            </div>
+          </div>
+
+          <div class="typing-footer">
+            <div class="shortcut-hints">
+              <span><kbd>Esc</kbd> 重新開始</span>
+              <span><kbd>Tab</kbd> 換下一篇</span>
+              <span class="legend-chip"><i class="swatch sw-ok"></i>正確</span>
+              <span class="legend-chip"><i class="swatch sw-err"></i>錯字</span>
+              <span class="legend-chip"><i class="swatch sw-miss"></i>漏字自動對齊</span>
+              <span class="ime-tip">已啟用 IME 防誤判 ＋ 防貼上／防語音偵測</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 虛擬鍵盤（可收合） -->
+        <section class="keyboard-panel" id="keyboardPanel" aria-label="虛擬鍵盤提示">
+          <div class="keyboard-header">
+            <span class="keyboard-title" id="keyboardTitle">五指鍵位視覺提示（同步高亮目前字元所需按鍵）</span>
+            <div class="finger-legend">
+              <span class="legend-item"><i class="dot f-pinky"></i>小指</span>
+              <span class="legend-item"><i class="dot f-ring"></i>無名指</span>
+              <span class="legend-item"><i class="dot f-middle"></i>中指</span>
+              <span class="legend-item"><i class="dot f-index-l"></i>左食指</span>
+              <span class="legend-item"><i class="dot f-index-r"></i>右食指</span>
+            </div>
+          </div>
+          <div class="virtual-keyboard" id="virtualKeyboard"></div>
+        </section>
+      </section>
+
+      <!-- ======================== 視圖 2：練習紀錄 ======================== -->
+      <section id="view-history" class="view">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">個人練習紀錄</h1>
+            <p class="section-desc" id="historyStorageHint">目前儲存於本機瀏覽器（localStorage）；連結 Supabase 後將自動雲端同步。</p>
+          </div>
+          <div class="section-actions">
+            <select id="historyLangFilter" class="select-input" aria-label="依語言篩選">
+              <option value="all">全部語言</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="zh-CN">简体中文</option>
+              <option value="en">English</option>
+            </select>
+            <button class="ghost-btn danger-ghost" id="clearHistoryBtn">清除本機紀錄</button>
+          </div>
+        </div>
+
+        <div class="summary-grid" id="historySummaryGrid">
+          <div class="summary-card">
+            <span class="summary-label">總練習次數</span>
+            <strong class="summary-val" id="statTotalSessions">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">最佳速度（準確率 ≥80%）</span>
+            <strong class="summary-val accent" id="statBestSpeed">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">平均速度</span>
+            <strong class="summary-val" id="statAvgSpeed">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">平均準確率</span>
+            <strong class="summary-val" id="statAvgAcc">0%</strong>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>日期時間</th>
+                <th>語言 / 題庫</th>
+                <th>等第</th>
+                <th>速度</th>
+                <th>準確率</th>
+                <th>正確 / 錯漏</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="historyEmptyState">
+            尚未有練習紀錄，快去完成第一輪打字測驗吧！
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 視圖 3：三維排行榜 ======================== -->
+      <section id="view-leaderboard" class="view">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">三維度排行榜</h1>
+            <p class="section-desc" id="leaderboardSourceHint">目前顯示示範排行與你的本機成績（速度榜需準確率 ≥ 80% 才列入）；連結 Supabase 後自動切換全站即時排行。</p>
+          </div>
+          <div class="leaderboard-controls">
+            <div class="segmented" id="leaderboardBoardTabs">
+              <button class="seg-btn active" data-board="speed">⚡ 速度榜</button>
+              <button class="seg-btn" data-board="accuracy">🎯 正確率榜</button>
+              <button class="seg-btn" data-board="diligence">🔥 勤奮榜</button>
+            </div>
+            <div class="segmented" id="leaderboardLangTabs">
+              <button class="seg-btn active" data-lang="zh-TW">繁體中文</button>
+              <button class="seg-btn" data-lang="zh-CN">简体中文</button>
+              <button class="seg-btn" data-lang="en">English</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr id="leaderboardTableHead">
+                <th>名次</th>
+                <th>選手</th>
+                <th>速度</th>
+                <th>準確率</th>
+                <th>等第 / 次數</th>
+                <th>日期</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="footer">
+      <span>TypeFlow 字流打字第一階段 · 融合專業拼音對齊引擎與教學友善設計 · 支援 GitHub Pages + Supabase</span>
+    </footer>
+  </div>
+
+  <!-- ======================== 結算彈窗（含等第、弱鍵分析與成績單圖片匯出） ======================== -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="resultBadge">測驗完成</span>
+          <h2 id="resultTitle">本次練習成績</h2>
+        </div>
+        <div class="result-header-right">
+          <div class="grade-medal" id="resultGradeMedal">A</div>
+          <button class="icon-btn" id="closeResultModal" aria-label="關閉">✕</button>
+        </div>
+      </div>
+
+      <p class="grade-note" id="resultGradeNote"></p>
+
+      <div class="result-metrics">
+        <div class="result-hero">
+          <span class="result-label" id="resultMainLabel">每分鐘字數 (CPM)</span>
+          <strong class="result-big" id="resultMainSpeed">0</strong>
+          <span class="result-sub" id="resultSubSpeed">0 WPM</span>
+        </div>
+        <div class="result-hero">
+          <span class="result-label">準確率</span>
+          <strong class="result-big green" id="resultAccuracy">100%</strong>
+          <span class="result-sub" id="resultCharBreakdown">正確 0 · 錯 0 · 漏 0</span>
+        </div>
+        <div class="result-hero">
+          <span class="result-label">耗時 / 最高連擊</span>
+          <strong class="result-big" id="resultTime">0s</strong>
+          <span class="result-sub" id="resultModeInfo">最高連擊 0</span>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>打字速度變化曲線</span>
+          <span class="chart-legend" id="chartLegend">依每秒區間記錄</span>
+        </div>
+        <div class="chart-canvas" id="resultChart"></div>
+      </div>
+
+      <!-- 弱鍵／常錯字分析與防作弊檢核 -->
+      <div class="analysis-row">
+        <div class="weak-box">
+          <span class="analysis-label">本次常錯／漏字（建議加強）</span>
+          <div class="weak-chips" id="weakCharsBox">完美無錯字！</div>
+        </div>
+        <div class="attest-box" id="resultAntiCheat">
+          輸入檢核：通過（未偵測到貼上或異常灌入）
+        </div>
+      </div>
+
+      <div class="cert-bar">
+        <input type="text" id="certNameInput" class="cert-name-input" placeholder="輸入姓名或暱稱印在成績單上" maxlength="24" />
+        <button type="button" class="ghost-btn accent-ghost" id="downloadCertBtn">⬇ 下載驗證成績單圖片</button>
+      </div>
+
+      <div class="modal-footer">
+        <button class="ghost-btn" id="resultRetryBtn">⟲ 重練同篇</button>
+        <button class="primary-btn" id="resultNextBtn">下一篇練習 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== 自訂文章彈窗 ======================== -->
+  <div class="modal-backdrop hidden" id="customTextModal" role="dialog" aria-modal="true" aria-labelledby="customTextTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="customTextTitle">自訂練習文章</h2>
+        <button class="icon-btn" id="closeCustomModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="customTextForm" class="modal-form">
+        <div class="form-field">
+          <label for="customTitleInput">文章標題</label>
+          <input type="text" id="customTitleInput" placeholder="例如：英文課文朗讀、自訂背誦段落" maxlength="60" required />
+        </div>
+        <div class="form-field">
+          <label for="customTxtFile">或匯入純文字檔（.txt）</label>
+          <input type="file" id="customTxtFile" accept=".txt,text/plain" />
+        </div>
+        <div class="form-field">
+          <label for="customContentInput">文章內容（至少 10 個字）</label>
+          <textarea id="customContentInput" rows="6" placeholder="貼上任何你想練習的中文或英文段落..." required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelCustomModal">取消</button>
+          <button type="submit" class="primary-btn">儲存並開始練習</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================== 帳號與雲端連線彈窗 ======================== -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="authModalTitle">帳號與雲端同步設定</h2>
+        <button class="icon-btn" id="closeAuthModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div id="localModeNotice" class="info-banner">
+        <strong>目前為本機離線模式（未連結 Supabase）</strong>
+        <p>你可以設定一個本機顯示暱稱來體驗排行榜與成績單圖片；未來只要在 <code>js/config.js</code> 填入 Supabase Project URL 與 Anon Key，即可立即啟用雲端登入與跨裝置同步。</p>
+      </div>
+
+      <form id="localProfileForm" class="modal-form">
+        <div class="form-field">
+          <label for="localNicknameInput">本機顯示暱稱</label>
+          <input type="text" id="localNicknameInput" placeholder="輸入你在排行榜與成績單顯示的名稱" maxlength="24" required />
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="primary-btn">儲存暱稱</button>
+        </div>
+      </form>
+
+      <form id="supabaseAuthForm" class="modal-form hidden">
+        <div class="form-field">
+          <label for="authEmailInput">電子信箱</label>
+          <input type="email" id="authEmailInput" placeholder="you@example.com" required />
+        </div>
+        <div class="form-field">
+          <label for="authPasswordInput">密碼（至少 6 碼）</label>
+          <input type="password" id="authPasswordInput" minlength="6" required />
+        </div>
+        <div class="form-field hidden" id="authDisplayNameField">
+          <label for="authDisplayNameInput">顯示暱稱</label>
+          <input type="text" id="authDisplayNameInput" placeholder="例如：打字快手" maxlength="24" />
+        </div>
+        <p class="form-message hidden" id="authMessage"></p>
+        <div class="modal-footer spread">
+          <button type="button" class="ghost-btn" id="toggleAuthModeBtn">切換為註冊新帳號</button>
+          <button type="submit" class="primary-btn" id="authSubmitBtn">登入</button>
+        </div>
+      </form>
+
+      <div id="supabaseLoggedInBox" class="hidden">
+        <div class="info-banner success">
+          已連結 Supabase 雲端同步，帳號：<strong id="loggedInEmail"></strong>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn danger-ghost" id="logoutBtn">登出帳號</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!--
+    若已啟用 Supabase（第二階段），可取消下方註解載入官方 UMD SDK：
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  -->
+  <script src="js/config.js"></script>
+  <script src="js/ime-data.js"></script>
+  <script src="js/texts.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/keyboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
