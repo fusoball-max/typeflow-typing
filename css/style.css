@@ -2380,7 +2380,7 @@ button, input, textarea, select {
 }
 
 .admin-inline-input {
-  width: 92px;
+  width: 148px;
   padding: 5px 8px;
   border-radius: 8px;
   border: 1px solid var(--border-strong);
@@ -2390,6 +2390,48 @@ button, input, textarea, select {
 
 .admin-inline-input.narrow {
   width: 66px;
+}
+
+.teacher-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--bg-elevated);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
+}
+
+.teacher-class-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.unsub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.unsub-chip button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 0.76rem;
 }
 
 .admin-row-actions {

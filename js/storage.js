@@ -37,6 +37,14 @@
     return str;
   }
 
+  function parseClassList(raw) {
+    const parts = String(raw || '')
+      .split(/[,，、/\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return Array.from(new Set(parts)).slice(0, 20);
+  }
+
   const DEMO_LEADERBOARD = {
     'zh-TW': [
       { displayName: '晨風鍵客 (示範)', wpm: 72, cpm: 72, accuracy: 98.6, grade: 'S', gradeTone: 'gold', sessions: 18, createdAt: '2026-12-10T09:15:00Z' },
@@ -124,9 +132,9 @@
   function seedLocalDemoData() {
     if (readJson(LS_KEYS.LOCAL_USERS, null) === null) {
       writeJson(LS_KEYS.LOCAL_USERS, [
-        { id: 'demo-admin', email: 'admin@school.local', display_name: '林主任（示範管理員）', role: 'admin', class_name: '資訊組', student_no: '', is_active: true, created_at: new Date().toISOString() },
-        { id: 'demo-teacher', email: 'teacher@school.local', display_name: '黃老師（示範老師）', role: 'teacher', class_name: 'P3A', student_no: '', is_active: true, created_at: new Date().toISOString() },
-        { id: 'demo-student', email: 'student@school.local', display_name: '陳大文（示範學生）', role: 'student', class_name: 'P3A', student_no: '01', is_active: true, created_at: new Date().toISOString() },
+        { id: 'demo-admin', email: 'admin', display_name: '林主任（示範管理員）', role: 'admin', class_name: '資訊組', managed_classes: [], student_no: '', is_active: true, created_at: new Date().toISOString() },
+        { id: 'demo-teacher', email: 'teacher01', display_name: '黃老師（示範老師）', role: 'teacher', class_name: 'P3A, P3B', managed_classes: ['P3A', 'P3B'], student_no: '', is_active: true, created_at: new Date().toISOString() },
+        { id: 'demo-student', email: 'p3a01', display_name: '陳大文（示範學生）', role: 'student', class_name: 'P3A', managed_classes: [], student_no: '01', is_active: true, created_at: new Date().toISOString() },
       ]);
     }
     if (readJson(LS_KEYS.ASSIGNMENTS, null) === null) {
@@ -183,7 +191,7 @@
 
     const { data: profile, error } = await supabaseClient
       .from('profiles')
-      .select('id, email, display_name, role, class_name, student_no, is_active')
+      .select('id, email, display_name, role, class_name, managed_classes, student_no, is_active')
       .eq('id', authUser.id)
       .maybeSingle();
 
@@ -198,6 +206,12 @@
       throw new Error('此帳號已被管理員停用，請聯繫管理員');
     }
 
+    const resolvedRole = (profile && profile.role) || 'student';
+    const managedArr =
+      profile && Array.isArray(profile.managed_classes) && profile.managed_classes.length > 0
+        ? profile.managed_classes
+        : (resolvedRole === 'teacher' ? parseClassList(profile && profile.class_name) : []);
+
     currentUser = {
       id: authUser.id,
       email: formatAccountDisplay((profile && profile.email) || authUser.email || ''),
@@ -205,8 +219,9 @@
         (profile && profile.display_name) ||
         (authUser.user_metadata && authUser.user_metadata.display_name) ||
         formatAccountDisplay(authUser.email || '使用者').split('@')[0],
-      role: (profile && profile.role) || 'student',
+      role: resolvedRole,
       className: (profile && profile.class_name) || '',
+      managedClasses: managedArr,
       studentNo: (profile && profile.student_no) || '',
       isActive: true,
       isCloud: true,
@@ -243,10 +258,13 @@
         if (found) {
           currentUser = {
             id: found.id,
-            email: found.email,
+            email: formatAccountDisplay(found.email),
             displayName: found.display_name,
             role: found.role,
             className: found.class_name || '',
+            managedClasses: Array.isArray(found.managed_classes) && found.managed_classes.length
+              ? found.managed_classes
+              : (found.role === 'teacher' ? parseClassList(found.class_name) : []),
             studentNo: found.student_no || '',
             isActive: true,
             isCloud: false,
@@ -285,10 +303,13 @@
     localStorage.setItem(LS_KEYS.LOCAL_SESSION, found.id);
     currentUser = {
       id: found.id,
-      email: found.email,
+      email: formatAccountDisplay(found.email),
       displayName: found.display_name,
       role: found.role,
       className: found.class_name || '',
+      managedClasses: Array.isArray(found.managed_classes) && found.managed_classes.length
+        ? found.managed_classes
+        : (found.role === 'teacher' ? parseClassList(found.class_name) : []),
       studentNo: found.student_no || '',
       isActive: true,
       isCloud: false,
@@ -380,7 +401,7 @@
     if (supabaseClient && currentUser.isCloud) {
       const { data, error } = await supabaseClient
         .from('profiles')
-        .select('id, email, display_name, role, class_name, student_no, is_active, created_at')
+        .select('id, email, display_name, role, class_name, managed_classes, student_no, is_active, created_at')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data || []).map((u) => Object.assign({}, u, { email: formatAccountDisplay(u.email) }));
@@ -397,9 +418,15 @@
       throw new Error('不可停用或取消自己的管理員權限');
     }
 
+    const managedList = patch.role === 'teacher' ? parseClassList(patch.className) : [];
+    const normalizedClass = patch.role === 'teacher'
+      ? managedList.join(', ')
+      : (patch.className || '').trim().slice(0, 32);
+
     const updateObj = {
       role: patch.role,
-      class_name: (patch.className || '').trim().slice(0, 32),
+      class_name: normalizedClass,
+      managed_classes: managedList,
       student_no: (patch.studentNo || '').trim().slice(0, 16),
       is_active: patch.isActive !== false,
       updated_at: new Date().toISOString(),
@@ -739,6 +766,20 @@
       throw new Error('僅老師或管理員可建立測評任務');
     }
 
+    const targetClass = (payload.className || '').trim();
+    if (!targetClass) {
+      throw new Error('請選擇要發佈測評的班級');
+    }
+    if (currentUser.role === 'teacher') {
+      const allowed = currentUser.managedClasses || [];
+      if (allowed.length === 0) {
+        throw new Error('尚未指派任教班級，請聯繫管理員於「管理後台」設定您的任教班級');
+      }
+      if (!allowed.includes(targetClass)) {
+        throw new Error(`您僅能為自己負責的班級（${allowed.join('、')}）發佈任務`);
+      }
+    }
+
     const code = generateSixDigitCode();
     const expiresAt = payload.validDays > 0
       ? new Date(Date.now() + payload.validDays * 86400000).toISOString()
@@ -1016,6 +1057,87 @@
     return { ok: true, submission_id: row.id, attempt_number: row.attempt_number, grade: g.grade };
   }
 
+  /**
+   * 取得老師任教班級（或管理員全校）的學生名單與自由練習摘要
+   */
+  async function listClassStudents(classNames) {
+    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) {
+      return [];
+    }
+
+    const classes = Array.isArray(classNames) ? classNames.filter(Boolean) : [];
+    if (currentUser.role === 'teacher' && classes.length === 0) {
+      return [];
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      let q = supabaseClient
+        .from('profiles')
+        .select('id, email, display_name, class_name, student_no, is_active')
+        .eq('role', 'student')
+        .eq('is_active', true)
+        .order('class_name', { ascending: true })
+        .order('student_no', { ascending: true });
+
+      if (classes.length > 0) {
+        q = q.in('class_name', classes);
+      }
+
+      const { data: students, error } = await q;
+      if (error) throw error;
+      const list = students || [];
+      const ids = list.map((s) => s.id);
+      let recs = [];
+      if (ids.length > 0) {
+        const { data: recData } = await supabaseClient
+          .from('typing_records')
+          .select('user_id, language, wpm, cpm, accuracy, created_at')
+          .in('user_id', ids)
+          .limit(1000);
+        recs = recData || [];
+      }
+
+      return list.map((s) => {
+        const myRecs = recs.filter((r) => r.user_id === s.id);
+        const speeds = myRecs.map((r) => (r.language === 'en' ? r.wpm : r.cpm));
+        const bestSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
+        const avgAcc = myRecs.length > 0
+          ? Number((myRecs.reduce((acc, r) => acc + Number(r.accuracy), 0) / myRecs.length).toFixed(1))
+          : 0;
+        return {
+          id: s.id,
+          account: formatAccountDisplay(s.email),
+          displayName: s.display_name,
+          className: s.class_name || '未分班',
+          studentNo: s.student_no || '',
+          sessions: myRecs.length,
+          bestSpeed,
+          avgAcc,
+        };
+      });
+    }
+
+    // 單機模式
+    const users = readJson(LS_KEYS.LOCAL_USERS, []).filter(
+      (u) => u.role === 'student' && u.is_active !== false && (classes.length === 0 || classes.includes(u.class_name))
+    );
+    const allRecs = readJson(LS_KEYS.HISTORY, []);
+    return users.map((u) => {
+      const myRecs = allRecs.filter((r) => r.userId === u.id);
+      const speeds = myRecs.map((r) => (r.language === 'en' ? r.wpm : r.cpm));
+      return {
+        id: u.id,
+        account: formatAccountDisplay(u.email),
+        displayName: u.display_name,
+        className: u.class_name || '未分班',
+        studentNo: u.student_no || '',
+        sessions: myRecs.length,
+        bestSpeed: speeds.length > 0 ? Math.max(...speeds) : 0,
+        avgAcc: myRecs.length > 0 ? Number((myRecs.reduce((a, r) => a + Number(r.accuracy), 0) / myRecs.length).toFixed(1)) : 0,
+      };
+    });
+  }
+
   function exportSubmissionsCsv(assignment) {
     const subs = assignment.submissions || [];
     const isEn = assignment.language === 'en';
@@ -1096,6 +1218,8 @@
     adminUpdateUser,
     adminCreateUsers,
     downloadUserImportTemplateCsv,
+    parseClassList,
+    listClassStudents,
     saveRecord,
     getHistory,
     clearLocalHistory,

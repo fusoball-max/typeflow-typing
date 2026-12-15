@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="stylesheet" href="css/style.css?v=20261215c" />
+  <link rel="stylesheet" href="css/style.css?v=20261215d" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -530,7 +530,20 @@
         </div>
 
         <div class="info-banner hidden" id="teacherLoginNotice">
-          <strong>請先登入教師帳號</strong>
+          <strong>尚未指派任教班級</strong>
+          <p>請聯繫管理員於「管理後台」為您設定負責班級（如 P3A, P3B），設定完成後即可針對您的班級出題與查看學生名單。</p>
+        </div>
+
+        <!-- 任教班級篩選與子分頁切換 -->
+        <div class="teacher-toolbar" id="teacherClassToolbar">
+          <div class="teacher-class-bar">
+            <span class="control-label">負責班級</span>
+            <div class="segmented" id="teacherClassFilter"></div>
+          </div>
+          <div class="segmented" id="teacherSubTabs">
+            <button type="button" class="seg-btn active" data-teacher-tab="assignments">📝 課堂測評任務</button>
+            <button type="button" class="seg-btn" data-teacher-tab="roster">👥 班級學生名單</button>
+          </div>
         </div>
 
         <div class="summary-grid" id="teacherSummaryGrid">
@@ -547,14 +560,36 @@
             <strong class="summary-val" id="tStatSubmissions">0</strong>
           </div>
           <div class="summary-card">
-            <span class="summary-label">請假補測登記</span>
+            <span class="summary-label">任教班級學生數</span>
             <strong class="summary-val" id="tStatStorageMode">0 人</strong>
           </div>
         </div>
 
-        <div class="assignment-list" id="teacherAssignmentList"></div>
-        <div class="empty-state hidden" id="teacherEmptyState">
-          尚未建立任何測評任務，點擊右上角「+ 建立 6 位數課堂測評」立即出題！
+        <div id="teacherAssignmentsSection">
+          <div class="assignment-list" id="teacherAssignmentList"></div>
+          <div class="empty-state hidden" id="teacherEmptyState">
+            此班級尚未建立任何測評任務，點擊右上角「+ 建立 6 位數課堂測評」立即出題！
+          </div>
+        </div>
+
+        <div id="teacherRosterSection" class="hidden">
+          <div class="table-card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>班級</th>
+                  <th>座號</th>
+                  <th>姓名</th>
+                  <th>登入帳號</th>
+                  <th>自由練習次數</th>
+                  <th>最佳速度</th>
+                  <th>平均準確率</th>
+                </tr>
+              </thead>
+              <tbody id="teacherRosterBody"></tbody>
+            </table>
+            <div class="empty-state hidden" id="teacherRosterEmpty">目前所選班級尚無學生帳號。</div>
+          </div>
         </div>
       </section>
 
@@ -604,7 +639,7 @@
               <tr>
                 <th>姓名 / 帳號</th>
                 <th>角色權限</th>
-                <th>班級</th>
+                <th>班級 / 老師任教班級（逗號分隔）</th>
                 <th>座號</th>
                 <th>帳號狀態</th>
                 <th>操作</th>
@@ -763,8 +798,8 @@
         </div>
         <div class="form-row-2">
           <div class="form-field">
-            <label for="newUserClassInput">班級（選填）</label>
-            <input type="text" id="newUserClassInput" maxlength="24" placeholder="例如：P3A" />
+            <label for="newUserClassInput">班級（學生填單班，老師可填多班如 P3A, P3B）</label>
+            <input type="text" id="newUserClassInput" maxlength="80" placeholder="例如：P3A 或 P3A, P3B" />
           </div>
           <div class="form-field">
             <label for="newUserNoInput">座號 / 學號（選填）</label>
@@ -882,8 +917,9 @@
             <input type="text" id="asgnTitleInput" maxlength="80" placeholder="例如：第三週《春曉》中文打字測評" required />
           </div>
           <div class="form-field">
-            <label for="asgnClassInput">班級名稱</label>
-            <input type="text" id="asgnClassInput" maxlength="32" placeholder="例如：P3A" value="P3A" required />
+            <label for="asgnClassSelect">指定班級</label>
+            <select id="asgnClassSelect" class="select-input"></select>
+            <input type="text" id="asgnClassInput" class="hidden" maxlength="32" placeholder="輸入班級名稱，如 P3A" style="margin-top:6px;" />
           </div>
         </div>
 
@@ -1010,6 +1046,11 @@
         </div>
       </div>
 
+      <div class="detail-section" id="detailUnsubmittedSection">
+        <h3>尚未繳交學生（共 <span id="detailUnsubCount">0</span> 人 · 點擊可快速登記請假補測）</h3>
+        <div class="leave-chips" id="detailUnsubmittedList"></div>
+      </div>
+
       <div class="detail-section">
         <h3>請假補測名單（任務過期後仍允許名單內學生補交）</h3>
         <form id="addLeaveForm" class="leave-form">
@@ -1026,12 +1067,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215c"></script>
-  <script src="js/ime-data.js?v=20261215c"></script>
-  <script src="js/texts.js?v=20261215c"></script>
-  <script src="js/engine.js?v=20261215c"></script>
-  <script src="js/storage.js?v=20261215c"></script>
-  <script src="js/keyboard.js?v=20261215c"></script>
-  <script src="js/app.js?v=20261215c"></script>
+  <script src="js/config.js?v=20261215d"></script>
+  <script src="js/ime-data.js?v=20261215d"></script>
+  <script src="js/texts.js?v=20261215d"></script>
+  <script src="js/engine.js?v=20261215d"></script>
+  <script src="js/storage.js?v=20261215d"></script>
+  <script src="js/keyboard.js?v=20261215d"></script>
+  <script src="js/app.js?v=20261215d"></script>
 </body>
 </html>

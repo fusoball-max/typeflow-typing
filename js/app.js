@@ -46,6 +46,9 @@
     pickerCollapsed: false,
     activeAssignment: null, // { assignment, studentName, studentNo, attemptsUsed }
     teacherAssignmentsCache: [],
+    teacherStudentsCache: [],
+    teacherSelectedClass: 'all',
+    teacherSubTab: 'assignments',
     adminUsersCache: [],
     detailAssignmentId: null,
     prefs: Storage.getPrefs(),
@@ -227,12 +230,19 @@
     teacherRefreshBtn: document.getElementById('teacherRefreshBtn'),
     openCreateAssignmentBtn: document.getElementById('openCreateAssignmentBtn'),
     teacherLoginNotice: document.getElementById('teacherLoginNotice'),
+    teacherClassToolbar: document.getElementById('teacherClassToolbar'),
+    teacherClassFilter: document.getElementById('teacherClassFilter'),
+    teacherSubTabs: document.getElementById('teacherSubTabs'),
     tStatAssignments: document.getElementById('tStatAssignments'),
     tStatActive: document.getElementById('tStatActive'),
     tStatSubmissions: document.getElementById('tStatSubmissions'),
     tStatStorageMode: document.getElementById('tStatStorageMode'),
+    teacherAssignmentsSection: document.getElementById('teacherAssignmentsSection'),
     teacherAssignmentList: document.getElementById('teacherAssignmentList'),
     teacherEmptyState: document.getElementById('teacherEmptyState'),
+    teacherRosterSection: document.getElementById('teacherRosterSection'),
+    teacherRosterBody: document.getElementById('teacherRosterBody'),
+    teacherRosterEmpty: document.getElementById('teacherRosterEmpty'),
 
     // Create Assignment Modal
     createAssignmentModal: document.getElementById('createAssignmentModal'),
@@ -240,6 +250,7 @@
     cancelCreateAsgnBtn: document.getElementById('cancelCreateAsgnBtn'),
     createAssignmentForm: document.getElementById('createAssignmentForm'),
     asgnTitleInput: document.getElementById('asgnTitleInput'),
+    asgnClassSelect: document.getElementById('asgnClassSelect'),
     asgnClassInput: document.getElementById('asgnClassInput'),
     asgnLangSelect: document.getElementById('asgnLangSelect'),
     asgnModeSelect: document.getElementById('asgnModeSelect'),
@@ -265,6 +276,9 @@
     detailSubCount: document.getElementById('detailSubCount'),
     detailSubmissionsBody: document.getElementById('detailSubmissionsBody'),
     detailSubmissionsEmpty: document.getElementById('detailSubmissionsEmpty'),
+    detailUnsubmittedSection: document.getElementById('detailUnsubmittedSection'),
+    detailUnsubCount: document.getElementById('detailUnsubCount'),
+    detailUnsubmittedList: document.getElementById('detailUnsubmittedList'),
     addLeaveForm: document.getElementById('addLeaveForm'),
     leaveStudentNameInput: document.getElementById('leaveStudentNameInput'),
     leaveReasonInput: document.getElementById('leaveReasonInput'),
@@ -1428,38 +1442,71 @@
     return '標準';
   }
 
-  async function renderTeacherView() {
+  function getTeacherAvailableClasses() {
     const user = Storage.getUser();
-    if (!user || (user.role !== 'teacher' && user.role !== 'admin')) return;
+    if (!user) return [];
+    if (user.role === 'teacher') {
+      return (user.managedClasses || []).slice();
+    }
+    // 管理員：彙整所有任務與學生名單中出現過的班級
+    const set = new Set();
+    state.teacherStudentsCache.forEach((s) => { if (s.className && s.className !== '未分班') set.add(s.className); });
+    state.teacherAssignmentsCache.forEach((a) => { if (a.class_name) set.add(a.class_name); });
+    return Array.from(set).sort();
+  }
 
-    dom.teacherBackendHint.textContent = user.role === 'admin'
-      ? '檢視與管理全校各班級的打字測評任務、繳交成績與請假補測名單。'
-      : '建立 6 位數課堂測評、查閱班級繳交狀況、管理請假補測與匯出 Excel 成績表。';
+  function renderTeacherClassFilter(classes) {
+    if (state.teacherSelectedClass !== 'all' && !classes.includes(state.teacherSelectedClass)) {
+      state.teacherSelectedClass = 'all';
+    }
+    dom.teacherClassFilter.innerHTML = '';
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'seg-btn' + (state.teacherSelectedClass === 'all' ? ' active' : '');
+    allBtn.dataset.cls = 'all';
+    allBtn.textContent = Storage.getUser().role === 'admin' ? '全部班級' : '全部任教班級';
+    dom.teacherClassFilter.appendChild(allBtn);
 
-    dom.teacherLoginNotice.classList.add('hidden');
-    dom.openCreateAssignmentBtn.disabled = false;
+    classes.forEach((cls) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'seg-btn' + (state.teacherSelectedClass === cls ? ' active' : '');
+      btn.dataset.cls = cls;
+      btn.textContent = cls;
+      dom.teacherClassFilter.appendChild(btn);
+    });
+  }
 
-    try {
-      const list = await Storage.listTeacherAssignments();
-      state.teacherAssignmentsCache = list;
+  function paintTeacherFilteredContent() {
+    const selected = state.teacherSelectedClass;
+    const allAsgns = state.teacherAssignmentsCache;
+    const allStudents = state.teacherStudentsCache;
 
-      const activeCount = list.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
-      const totalSubs = list.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0);
-      const totalLeaves = list.reduce((acc, a) => acc + (a.leaves ? a.leaves.length : 0), 0);
+    const visibleAsgns = selected === 'all'
+      ? allAsgns
+      : allAsgns.filter((a) => a.class_name === selected);
+    const visibleStudents = selected === 'all'
+      ? allStudents
+      : allStudents.filter((s) => s.className === selected);
 
-      dom.tStatAssignments.textContent = String(list.length);
-      dom.tStatActive.textContent = String(activeCount);
-      dom.tStatSubmissions.textContent = String(totalSubs);
-      dom.tStatStorageMode.textContent = `${totalLeaves} 人`;
+    const activeCount = visibleAsgns.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
+    const totalSubs = visibleAsgns.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0);
 
-      if (list.length === 0) {
-        dom.teacherAssignmentList.innerHTML = '';
-        dom.teacherEmptyState.classList.remove('hidden');
-        return;
-      }
+    dom.tStatAssignments.textContent = String(visibleAsgns.length);
+    dom.tStatActive.textContent = String(activeCount);
+    dom.tStatSubmissions.textContent = String(totalSubs);
+    dom.tStatStorageMode.textContent = `${visibleStudents.length} 人`;
 
+    dom.teacherAssignmentsSection.classList.toggle('hidden', state.teacherSubTab !== 'assignments');
+    dom.teacherRosterSection.classList.toggle('hidden', state.teacherSubTab !== 'roster');
+
+    // 渲染任務清單
+    if (visibleAsgns.length === 0) {
+      dom.teacherAssignmentList.innerHTML = '';
+      dom.teacherEmptyState.classList.remove('hidden');
+    } else {
       dom.teacherEmptyState.classList.add('hidden');
-      dom.teacherAssignmentList.innerHTML = list
+      dom.teacherAssignmentList.innerHTML = visibleAsgns
         .map((a) => {
           const isExpired = a.expires_at && Date.now() > new Date(a.expires_at).getTime();
           const statusTag = !a.is_active
@@ -1471,6 +1518,10 @@
           const modeLabel = a.mode === 'time' ? `限時 ${a.duration_seconds}秒` : '整篇完成';
           const expLabel = a.expires_at ? `截止 ${formatDateShort(a.expires_at)}` : '永久有效';
           const leaveCount = (a.leaves || []).length;
+          const classStudentTotal = allStudents.filter((s) => s.className === a.class_name).length;
+          const completionText = classStudentTotal > 0
+            ? `${a.uniqueStudents} / ${classStudentTotal} 人`
+            : `${a.uniqueStudents} 人`;
 
           return `
             <article class="asgn-card" data-asgn-id="${escapeHtml(a.id)}">
@@ -1493,7 +1544,7 @@
               </div>
               <div class="asgn-stats-row">
                 <div class="asgn-kpis">
-                  <span>已繳交人數：<strong>${a.uniqueStudents} 人</strong>（共 ${a.submissions.length} 筆）</span>
+                  <span>已繳交：<strong>${completionText}</strong>（共 ${a.submissions.length} 筆）</span>
                   <span>平均速度：<strong>${a.avgSpeed} ${unit}</strong></span>
                   <span>平均準確率：<strong>${a.avgAcc}%</strong></span>
                 </div>
@@ -1509,6 +1560,63 @@
           `;
         })
         .join('');
+    }
+
+    // 渲染任教班級學生名單
+    dom.teacherRosterEmpty.classList.toggle('hidden', visibleStudents.length > 0);
+    dom.teacherRosterBody.innerHTML = visibleStudents
+      .map((s) => `
+        <tr>
+          <td><span class="pill-tag">${escapeHtml(s.className)}</span></td>
+          <td class="mono">${escapeHtml(s.studentNo || '-')}</td>
+          <td><strong>${escapeHtml(s.displayName)}</strong></td>
+          <td class="mono">${escapeHtml(s.account)}</td>
+          <td class="mono">${s.sessions} 次</td>
+          <td class="mono">${s.bestSpeed > 0 ? s.bestSpeed : '-'}</td>
+          <td class="mono">${s.sessions > 0 ? s.avgAcc + '%' : '-'}</td>
+        </tr>
+      `)
+      .join('');
+  }
+
+  async function renderTeacherView() {
+    const user = Storage.getUser();
+    if (!user || (user.role !== 'teacher' && user.role !== 'admin')) return;
+
+    const isTeacherNoClasses = user.role === 'teacher' && (!user.managedClasses || user.managedClasses.length === 0);
+    dom.teacherLoginNotice.classList.toggle('hidden', !isTeacherNoClasses);
+    dom.openCreateAssignmentBtn.disabled = isTeacherNoClasses;
+    dom.teacherClassToolbar.classList.toggle('hidden', isTeacherNoClasses);
+
+    if (isTeacherNoClasses) {
+      dom.teacherBackendHint.textContent = '目前尚未指派任教班級。';
+      dom.tStatAssignments.textContent = '0';
+      dom.tStatActive.textContent = '0';
+      dom.tStatSubmissions.textContent = '0';
+      dom.tStatStorageMode.textContent = '0 人';
+      dom.teacherAssignmentList.innerHTML = '';
+      dom.teacherEmptyState.classList.add('hidden');
+      dom.teacherRosterSection.classList.add('hidden');
+      return;
+    }
+
+    dom.teacherBackendHint.textContent = user.role === 'admin'
+      ? '檢視與管理全校各班級的打字測評任務、學生名單、繳交成績與請假補測。'
+      : `負責班級：${user.managedClasses.join('、')} · 可針對指定班級出題、查閱學生名單與匯出成績。`;
+
+    try {
+      const [list, students] = await Promise.all([
+        Storage.listTeacherAssignments(),
+        Storage.listClassStudents(user.role === 'teacher' ? user.managedClasses : []),
+      ]);
+      // 老師端僅顯示負責班級的任務
+      state.teacherAssignmentsCache = user.role === 'teacher'
+        ? list.filter((a) => user.managedClasses.includes(a.class_name))
+        : list;
+      state.teacherStudentsCache = students;
+
+      renderTeacherClassFilter(getTeacherAvailableClasses());
+      paintTeacherFilteredContent();
     } catch (err) {
       dom.teacherAssignmentList.innerHTML = `<div class="info-banner">暫時無法載入任務清單，請稍後重新整理再試。</div>`;
     }
@@ -1571,6 +1679,33 @@
       .join('');
 
     const leaves = asgn.leaves || [];
+    const leaveNames = new Set(leaves.map((l) => l.student_name.toLowerCase()));
+
+    // 計算同班尚未繳交名單
+    const classRoster = state.teacherStudentsCache.filter((s) => s.className === asgn.class_name);
+    const submittedIds = new Set(subs.map((s) => s.student_user_id).filter(Boolean));
+    const submittedNames = new Set(subs.map((s) => s.student_name.toLowerCase()));
+    const unsubmitted = classRoster.filter(
+      (s) => !submittedIds.has(s.id) && !submittedNames.has(s.displayName.toLowerCase())
+    );
+
+    dom.detailUnsubmittedSection.classList.toggle('hidden', classRoster.length === 0);
+    dom.detailUnsubCount.textContent = String(unsubmitted.length);
+    if (unsubmitted.length === 0) {
+      dom.detailUnsubmittedList.textContent = '🎉 本班學生已全員完成繳交！';
+    } else {
+      dom.detailUnsubmittedList.innerHTML = unsubmitted
+        .map((s) => {
+          const noPrefix = s.studentNo ? `${escapeHtml(s.studentNo)} ` : '';
+          const alreadyLeave = leaveNames.has(s.displayName.toLowerCase());
+          const actionBtn = alreadyLeave
+            ? '<span style="color:var(--correct);font-weight:700;">已請假</span>'
+            : `<button type="button" data-quick-leave="${escapeHtml(s.displayName)}">+請假</button>`;
+          return `<span class="unsub-chip">${noPrefix}${escapeHtml(s.displayName)} ${actionBtn}</span>`;
+        })
+        .join('');
+    }
+
     if (leaves.length === 0) {
       dom.detailLeavesList.textContent = '目前沒有登記請假補測名單。';
     } else {
@@ -1640,7 +1775,7 @@
                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>👑 管理員</option>
               </select>
             </td>
-            <td><input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(u.class_name || '')}" placeholder="如 P3A" maxlength="24" /></td>
+            <td><input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(Array.isArray(u.managed_classes) && u.managed_classes.length ? u.managed_classes.join(', ') : (u.class_name || ''))}" placeholder="${u.role === 'teacher' ? '多班如 P3A, P3B' : '如 P3A'}" maxlength="120" /></td>
             <td><input type="text" class="admin-inline-input narrow" data-field="studentNo" value="${escapeHtml(u.student_no || '')}" placeholder="座號" maxlength="16" /></td>
             <td>${statusChip}</td>
             <td>
@@ -2211,11 +2346,64 @@
   // 教師後台事件
   dom.teacherRefreshBtn.addEventListener('click', renderTeacherView);
 
+  dom.teacherClassFilter.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.teacherSelectedClass = btn.dataset.cls;
+    renderTeacherClassFilter(getTeacherAvailableClasses());
+    paintTeacherFilteredContent();
+  });
+
+  dom.teacherSubTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.teacherSubTab = btn.dataset.teacherTab;
+    dom.teacherSubTabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    paintTeacherFilteredContent();
+  });
+
+  function populateAssignmentClassSelector() {
+    const user = Storage.getUser();
+    const classes = getTeacherAvailableClasses();
+    dom.asgnClassSelect.innerHTML = '';
+
+    classes.forEach((cls) => {
+      const opt = document.createElement('option');
+      opt.value = cls;
+      opt.textContent = cls;
+      dom.asgnClassSelect.appendChild(opt);
+    });
+
+    if (user && user.role === 'admin') {
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__';
+      customOpt.textContent = '＋ 手動輸入其他班級...';
+      dom.asgnClassSelect.appendChild(customOpt);
+    }
+
+    if (state.teacherSelectedClass !== 'all' && classes.includes(state.teacherSelectedClass)) {
+      dom.asgnClassSelect.value = state.teacherSelectedClass;
+    }
+
+    const useCustom = dom.asgnClassSelect.value === '__custom__' || classes.length === 0;
+    dom.asgnClassInput.classList.toggle('hidden', !useCustom);
+    dom.asgnClassInput.required = useCustom;
+    if (!useCustom) dom.asgnClassInput.value = '';
+  }
+
+  dom.asgnClassSelect.addEventListener('change', () => {
+    const useCustom = dom.asgnClassSelect.value === '__custom__';
+    dom.asgnClassInput.classList.toggle('hidden', !useCustom);
+    dom.asgnClassInput.required = useCustom;
+    if (useCustom) dom.asgnClassInput.focus();
+  });
+
   dom.openCreateAssignmentBtn.addEventListener('click', () => {
     dom.asgnTitleInput.value = '';
     dom.asgnContentInput.value = '';
     dom.createAsgnMessage.classList.add('hidden');
     dom.asgnDurationField.classList.toggle('hidden', dom.asgnModeSelect.value !== 'time');
+    populateAssignmentClassSelector();
     populateTemplatePicker();
     dom.createAssignmentModal.classList.remove('hidden');
     dom.asgnTitleInput.focus();
@@ -2236,8 +2424,11 @@
     if (!dom.asgnTemplatePicker.value) return;
     try {
       const tpl = JSON.parse(dom.asgnTemplatePicker.value);
+      const pickedCls = dom.asgnClassSelect.value === '__custom__'
+        ? dom.asgnClassInput.value.trim()
+        : dom.asgnClassSelect.value;
       if (!dom.asgnTitleInput.value.trim()) {
-        dom.asgnTitleInput.value = `${dom.asgnClassInput.value.trim() || ''} ${tpl.title} 測評`.trim();
+        dom.asgnTitleInput.value = `${pickedCls || ''} ${tpl.title} 測評`.trim();
       }
       dom.asgnContentInput.value = tpl.content;
     } catch {
@@ -2259,9 +2450,13 @@
     dom.createAsgnMessage.textContent = '正在發佈任務...';
 
     try {
+      const selectedClassName = dom.asgnClassSelect.value === '__custom__'
+        ? dom.asgnClassInput.value.trim()
+        : dom.asgnClassSelect.value;
+
       const created = await Storage.createAssignment({
         title: dom.asgnTitleInput.value,
-        className: dom.asgnClassInput.value,
+        className: selectedClassName,
         language: dom.asgnLangSelect.value,
         mode: dom.asgnModeSelect.value,
         durationSeconds: Number(dom.asgnDurationSelect.value),
@@ -2348,6 +2543,18 @@
       openAssignmentDetail(state.detailAssignmentId);
     } catch (err) {
       alert(err.message || '新增請假名單失敗');
+    }
+  });
+
+  dom.detailUnsubmittedList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-quick-leave]');
+    if (!btn) return;
+    try {
+      await Storage.addLeaveStudent(state.detailAssignmentId, btn.dataset.quickLeave, '請假補測');
+      await renderTeacherView();
+      openAssignmentDetail(state.detailAssignmentId);
+    } catch (err) {
+      alert(err.message || '登記請假失敗');
     }
   });
 
