@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215f" />
-  <link rel="stylesheet" href="css/style.css?v=20261215f" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215g" />
+  <link rel="stylesheet" href="css/style.css?v=20261215g" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -249,7 +249,12 @@
               <button class="seg-btn" data-mode="time" data-duration="30">30秒</button>
               <button class="seg-btn active" data-mode="time" data-duration="60">60秒</button>
               <button class="seg-btn" data-mode="time" data-duration="120">120秒</button>
+              <button class="seg-btn" data-mode="custom-time" data-duration="90">自訂秒數</button>
               <button class="seg-btn" data-mode="passage" data-duration="0">整篇</button>
+            </div>
+            <div class="custom-duration-inline hidden" id="customDurationWrap">
+              <input type="number" id="customPracticeSecInput" min="10" max="1800" step="5" value="90" aria-label="自訂練習秒數" />
+              <span>秒</span>
             </div>
           </div>
 
@@ -971,10 +976,12 @@
             <select id="asgnDurationSelect" class="select-input">
               <option value="30">30 秒</option>
               <option value="60" selected>60 秒</option>
-              <option value="120">120 秒</option>
-              <option value="180">180 秒</option>
-              <option value="300">300 秒</option>
+              <option value="120">120 秒（2 分鐘）</option>
+              <option value="180">180 秒（3 分鐘）</option>
+              <option value="300">300 秒（5 分鐘）</option>
+              <option value="custom">自訂秒數...</option>
             </select>
+            <input type="number" id="asgnCustomDurationInput" class="hidden" min="10" max="3600" step="5" placeholder="輸入秒數（10～3600）" style="margin-top:6px;" />
           </div>
         </div>
 
@@ -1094,12 +1101,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215f"></script>
-  <script src="js/ime-data.js?v=20261215f"></script>
-  <script src="js/texts.js?v=20261215f"></script>
-  <script src="js/engine.js?v=20261215f"></script>
-  <script src="js/storage.js?v=20261215f"></script>
-  <script src="js/keyboard.js?v=20261215f"></script>
-  <script src="js/app.js?v=20261215f"></script>
+  <script src="js/config.js?v=20261215g"></script>
+  <script src="js/ime-data.js?v=20261215g"></script>
+  <script src="js/texts.js?v=20261215g"></script>
+  <script src="js/engine.js?v=20261215g"></script>
+  <script src="js/storage.js?v=20261215g"></script>
+  <script src="js/keyboard.js?v=20261215g"></script>
+  <script src="js/app.js?v=20261215g"></script>
 </body>
 </html>

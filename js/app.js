@@ -107,6 +107,8 @@
     langSelector: document.getElementById('langSelector'),
     categorySelector: document.getElementById('categorySelector'),
     modeSelector: document.getElementById('modeSelector'),
+    customDurationWrap: document.getElementById('customDurationWrap'),
+    customPracticeSecInput: document.getElementById('customPracticeSecInput'),
     assistControlGroup: document.getElementById('assistControlGroup'),
     assistSelector: document.getElementById('assistSelector'),
 
@@ -259,6 +261,7 @@
     asgnModeSelect: document.getElementById('asgnModeSelect'),
     asgnDurationField: document.getElementById('asgnDurationField'),
     asgnDurationSelect: document.getElementById('asgnDurationSelect'),
+    asgnCustomDurationInput: document.getElementById('asgnCustomDurationInput'),
     asgnMaxAttemptsSelect: document.getElementById('asgnMaxAttemptsSelect'),
     asgnGradePresetSelect: document.getElementById('asgnGradePresetSelect'),
     asgnValidDaysSelect: document.getElementById('asgnValidDaysSelect'),
@@ -1843,10 +1846,40 @@
   dom.modeSelector.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
-    state.mode = btn.dataset.mode;
-    state.duration = Number(btn.dataset.duration) || 60;
+    const rawMode = btn.dataset.mode;
+    const isCustom = rawMode === 'custom-time';
     dom.modeSelector.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    dom.customDurationWrap.classList.toggle('hidden', !isCustom);
+
+    if (isCustom) {
+      state.mode = 'time';
+      const val = Math.max(10, Math.min(1800, Number(dom.customPracticeSecInput.value) || 90));
+      dom.customPracticeSecInput.value = String(val);
+      state.duration = val;
+      resetSessionState();
+      dom.customPracticeSecInput.focus();
+      dom.customPracticeSecInput.select();
+    } else {
+      state.mode = rawMode;
+      state.duration = Number(btn.dataset.duration) || 60;
+      resetSessionState();
+    }
+  });
+
+  function applyCustomPracticeDuration() {
+    const val = Math.max(10, Math.min(1800, Math.round(Number(dom.customPracticeSecInput.value) || 60)));
+    dom.customPracticeSecInput.value = String(val);
+    state.mode = 'time';
+    state.duration = val;
     resetSessionState();
+  }
+
+  dom.customPracticeSecInput.addEventListener('change', applyCustomPracticeDuration);
+  dom.customPracticeSecInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyCustomPracticeDuration();
+    }
   });
 
   dom.assistSelector.addEventListener('click', (e) => {
@@ -2434,8 +2467,11 @@
   dom.openCreateAssignmentBtn.addEventListener('click', () => {
     dom.asgnTitleInput.value = '';
     dom.asgnContentInput.value = '';
+    dom.asgnCustomDurationInput.value = '';
     dom.createAsgnMessage.classList.add('hidden');
-    dom.asgnDurationField.classList.toggle('hidden', dom.asgnModeSelect.value !== 'time');
+    const isTime = dom.asgnModeSelect.value === 'time';
+    dom.asgnDurationField.classList.toggle('hidden', !isTime);
+    dom.asgnCustomDurationInput.classList.toggle('hidden', !isTime || dom.asgnDurationSelect.value !== 'custom');
     populateAssignmentClassSelector();
     populateTemplatePicker();
     dom.createAssignmentModal.classList.remove('hidden');
@@ -2450,7 +2486,17 @@
 
   dom.asgnLangSelect.addEventListener('change', populateTemplatePicker);
   dom.asgnModeSelect.addEventListener('change', () => {
-    dom.asgnDurationField.classList.toggle('hidden', dom.asgnModeSelect.value !== 'time');
+    const isTime = dom.asgnModeSelect.value === 'time';
+    dom.asgnDurationField.classList.toggle('hidden', !isTime);
+    dom.asgnCustomDurationInput.classList.toggle('hidden', !isTime || dom.asgnDurationSelect.value !== 'custom');
+    dom.asgnCustomDurationInput.required = isTime && dom.asgnDurationSelect.value === 'custom';
+  });
+
+  dom.asgnDurationSelect.addEventListener('change', () => {
+    const isCustom = dom.asgnModeSelect.value === 'time' && dom.asgnDurationSelect.value === 'custom';
+    dom.asgnCustomDurationInput.classList.toggle('hidden', !isCustom);
+    dom.asgnCustomDurationInput.required = isCustom;
+    if (isCustom) dom.asgnCustomDurationInput.focus();
   });
 
   dom.asgnTemplatePicker.addEventListener('change', () => {
@@ -2487,12 +2533,19 @@
         ? dom.asgnClassInput.value.trim()
         : dom.asgnClassSelect.value;
 
+      let chosenDuration = 0;
+      if (dom.asgnModeSelect.value === 'time') {
+        chosenDuration = dom.asgnDurationSelect.value === 'custom'
+          ? Math.max(10, Math.min(3600, Math.round(Number(dom.asgnCustomDurationInput.value) || 60)))
+          : Number(dom.asgnDurationSelect.value);
+      }
+
       const created = await Storage.createAssignment({
         title: dom.asgnTitleInput.value,
         className: selectedClassName,
         language: dom.asgnLangSelect.value,
         mode: dom.asgnModeSelect.value,
-        durationSeconds: Number(dom.asgnDurationSelect.value),
+        durationSeconds: chosenDuration,
         maxAttempts: Number(dom.asgnMaxAttemptsSelect.value),
         gradePreset: dom.asgnGradePresetSelect.value,
         validDays: Number(dom.asgnValidDaysSelect.value),

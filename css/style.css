@@ -348,6 +348,30 @@ button, input, textarea, select {
   box-shadow: 0 2px 8px rgba(14, 165, 233, 0.25);
 }
 
+.custom-duration-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.custom-duration-inline input {
+  width: 62px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--accent);
+  outline: none;
+}
+
 /* ======================== Poem / Passage Picker Panel ======================== */
 .picker-panel {
   background: var(--bg-elevated);
