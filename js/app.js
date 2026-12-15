@@ -938,20 +938,22 @@
       }
     }
 
-    // 捲動同步與 IME 動態定位（考慮英文 word-token 包覆，計算相對於 textDisplay 的準確位移）
+    // 捲動同步與 IME 動態定位（使用不受 transform 影響的 offset 座標＋行底對齊，徹底避免跳行與標點抖動）
     const activeSpan = state.charSpans[Math.min(cursorIdx, state.charSpans.length - 1)];
     if (activeSpan) {
-      const displayRect = dom.textDisplay.getBoundingClientRect();
-      const spanRect = activeSpan.getBoundingClientRect();
-      // 扣除目前 translateY 得到真實未偏移高度
-      const currentTransform = dom.textDisplay.style.transform || '';
-      const matchY = currentTransform.match(/-?\d+(\.\d+)?/);
-      const prevShift = matchY ? Math.abs(parseFloat(matchY[0])) : 0;
-      const realTopInDisplay = (spanRect.top - displayRect.top) + prevShift;
-      const realLeftInDisplay = spanRect.left - displayRect.left;
+      let realTopInDisplay = 0;
+      let realLeftInDisplay = 0;
+      let node = activeSpan;
+      while (node && node !== dom.textDisplay) {
+        realTopInDisplay += node.offsetTop;
+        realLeftInDisplay += node.offsetLeft;
+        node = node.offsetParent;
+      }
 
-      const targetTopOffset = dom.textDisplay.classList.contains('has-pinyin') ? 82 : 68;
-      const scrollShift = Math.max(0, Math.round(realTopInDisplay - targetTopOffset));
+      const rowBottom = realTopInDisplay + activeSpan.offsetHeight;
+      const hasPinyin = dom.textDisplay.classList.contains('has-pinyin');
+      const anchorBottom = hasPinyin ? 132 : 112;
+      const scrollShift = Math.max(0, Math.round(rowBottom - anchorBottom));
       dom.textDisplay.style.transform = `translateY(-${scrollShift}px)`;
 
       const relLeft = Math.max(20, Math.min(dom.textViewport.offsetLeft + realLeftInDisplay, dom.typingStage.clientWidth - 120));

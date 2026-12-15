@@ -792,23 +792,24 @@ button, input, textarea, select {
 
 .text-viewport {
   position: relative;
-  max-height: 276px;
+  max-height: 244px;
   overflow: hidden;
 }
 
 .text-display {
+  position: relative;
   font-size: calc(1.55rem * var(--typing-font-scale));
-  line-height: 2.35;
+  line-height: 2.2;
   letter-spacing: 0.05em;
   word-break: break-word;
   user-select: none;
   transition: transform 0.18s ease-out;
 }
 
-/* 中文模式：字距更寬敞清爽 */
+/* 中文模式：字距寬敞清爽、行距適中不跳動 */
 .text-display.lang-zh {
-  font-size: calc(1.65rem * var(--typing-font-scale));
-  line-height: 2.25;
+  font-size: calc(1.58rem * var(--typing-font-scale));
+  line-height: 2.15;
   letter-spacing: 0.08em;
 }
 
@@ -818,29 +819,29 @@ button, input, textarea, select {
   border-radius: 8px;
 }
 
-/* 中文＋拼音模式：放大拼音並拉開中文字與拼音間距，避免重疊擁擠 */
+/* 中文＋拼音模式：放大拼音並拉開左右字距，上下行距保持緊湊穩定 */
 .text-display.lang-zh.has-pinyin {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  row-gap: 18px;
-  column-gap: 12px;
-  padding-top: 6px;
-  line-height: 1.25;
+  row-gap: 10px;
+  column-gap: 10px;
+  padding-top: 4px;
+  line-height: 1.2;
   letter-spacing: 0;
 }
 
 .text-display.lang-zh.has-pinyin .char {
   margin: 0;
-  padding: 4px 7px 5px;
-  min-width: 2.15em;
+  padding: 3px 6px 4px;
+  min-width: 2.1em;
   text-align: center;
-  border-radius: 10px;
+  border-radius: 9px;
 }
 
 .text-display.lang-zh.has-pinyin .char.punct-char {
   min-width: 1em;
-  padding: 4px 3px 5px;
+  padding: 3px 3px 4px;
 }
 
 /* 英文模式：每個單字包成 inline-block 確保絕不腰斬換行 */
@@ -872,8 +873,8 @@ button, input, textarea, select {
   display: inline-flex;
   flex-direction: column-reverse;
   align-items: center;
-  gap: 5px;
-  line-height: 1.2;
+  gap: 3px;
+  line-height: 1.15;
 }
 
 .char .ruby-base {
@@ -884,11 +885,11 @@ button, input, textarea, select {
 .char rt {
   display: block;
   font-family: var(--font-sans);
-  font-size: 0.64em;
+  font-size: 0.62em;
   font-weight: 700;
   color: #475569;
   letter-spacing: 0.03em;
-  line-height: 1.2;
+  line-height: 1.15;
   white-space: nowrap;
   user-select: none;
 }
