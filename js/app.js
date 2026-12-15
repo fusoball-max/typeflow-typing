@@ -344,6 +344,20 @@
     return lang === 'zh-TW' || lang === 'zh-CN';
   }
 
+  function formatClock(totalSeconds) {
+    const s = Math.max(0, Math.floor(totalSeconds || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function formatDurationLabel(totalSeconds) {
+    const s = Math.max(0, Math.round(totalSeconds || 0));
+    if (s >= 60 && s % 60 === 0) return `${s / 60} 分鐘`;
+    if (s >= 60) return `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+    return `${s} 秒`;
+  }
+
   function formatDateShort(iso) {
     try {
       const d = new Date(iso);
@@ -739,7 +753,7 @@
     }
 
     dom.timerTitle.textContent = state.mode === 'time' ? '剩餘時間' : '已用時間';
-    dom.liveTimer.textContent = state.mode === 'time' ? `${state.duration}s` : '0s';
+    dom.liveTimer.textContent = state.mode === 'time' ? formatClock(state.duration) : '00:00';
     dom.liveSpeed.textContent = '0';
     dom.liveAccuracy.textContent = '100%';
     dom.liveCharsSummary.textContent = `0 / ${state.targetText.length} 字`;
@@ -918,9 +932,9 @@
 
       if (state.mode === 'time') {
         const remaining = Math.max(0, state.duration - state.elapsedSeconds);
-        dom.liveTimer.textContent = `${remaining}s`;
+        dom.liveTimer.textContent = formatClock(remaining);
       } else {
-        dom.liveTimer.textContent = `${state.elapsedSeconds}s`;
+        dom.liveTimer.textContent = formatClock(state.elapsedSeconds);
       }
 
       const metrics = computeMetrics();
@@ -1045,8 +1059,8 @@
       : `${metrics.cpm} CPM · ${verifyCode}`;
     dom.resultAccuracy.textContent = `${metrics.accuracy.toFixed(1)}%`;
     dom.resultCharBreakdown.textContent = `正確 ${metrics.correct} · 錯 ${metrics.wrong} · 漏 ${metrics.missing}`;
-    dom.resultTime.textContent = `${finalDuration}s`;
-    dom.resultModeInfo.textContent = `最高連擊 ${state.maxCombo} · ${state.mode === 'time' ? state.duration + '秒計時' : '整篇完成'}`;
+    dom.resultTime.textContent = formatClock(finalDuration);
+    dom.resultModeInfo.textContent = `最高連擊 ${state.maxCombo} · ${state.mode === 'time' ? formatDurationLabel(state.duration) + '計時' : '整篇完成'}`;
 
     // 弱鍵／常錯字前 5 名
     const weakPairs = Object.entries(metrics.alignment.wrongCharsMap)
@@ -1073,7 +1087,7 @@
       displayName,
       passageTitle: state.passage ? state.passage.title : '練習文章',
       langLabel: Texts.getLanguageLabel(state.lang),
-      modeLabel: state.mode === 'time' ? `${state.duration}秒計時` : '整篇完成',
+      modeLabel: state.mode === 'time' ? `${formatDurationLabel(state.duration)}計時` : '整篇完成',
       speedUnit: isChineseLang(state.lang) ? '速度 (字/分)' : '速度 (WPM)',
       mainSpeed,
       secondarySpeed: isChineseLang(state.lang) ? `正確 ${metrics.correct} 字` : `${metrics.cpm} CPM`,
@@ -1522,7 +1536,7 @@
               ? '<span class="grade-chip danger">已過期</span>'
               : '<span class="grade-chip green">開放中</span>';
           const unit = a.language === 'en' ? 'WPM' : '字/分';
-          const modeLabel = a.mode === 'time' ? `限時 ${a.duration_seconds}秒` : '整篇完成';
+          const modeLabel = a.mode === 'time' ? `限時 ${formatDurationLabel(a.duration_seconds)}` : '整篇完成';
           const expLabel = a.expires_at ? `截止 ${formatDateShort(a.expires_at)}` : '永久有效';
           const leaveCount = (a.leaves || []).length;
           const classStudentTotal = allStudents.filter((s) => s.className === a.class_name).length;
@@ -1853,24 +1867,25 @@
 
     if (isCustom) {
       state.mode = 'time';
-      const val = Math.max(10, Math.min(1800, Number(dom.customPracticeSecInput.value) || 90));
-      dom.customPracticeSecInput.value = String(val);
-      state.duration = val;
+      const mins = Math.max(1, Math.min(30, Math.round(Number(dom.customPracticeSecInput.value) || 3)));
+      dom.customPracticeSecInput.value = String(mins);
+      state.duration = mins * 60;
       resetSessionState();
       dom.customPracticeSecInput.focus();
       dom.customPracticeSecInput.select();
     } else {
       state.mode = rawMode;
-      state.duration = Number(btn.dataset.duration) || 60;
+      const mins = Number(btn.dataset.minutes) || 1;
+      state.duration = rawMode === 'time' ? mins * 60 : 0;
       resetSessionState();
     }
   });
 
   function applyCustomPracticeDuration() {
-    const val = Math.max(10, Math.min(1800, Math.round(Number(dom.customPracticeSecInput.value) || 60)));
-    dom.customPracticeSecInput.value = String(val);
+    const mins = Math.max(1, Math.min(30, Math.round(Number(dom.customPracticeSecInput.value) || 1)));
+    dom.customPracticeSecInput.value = String(mins);
     state.mode = 'time';
-    state.duration = val;
+    state.duration = mins * 60;
     resetSessionState();
   }
 
@@ -2535,9 +2550,10 @@
 
       let chosenDuration = 0;
       if (dom.asgnModeSelect.value === 'time') {
-        chosenDuration = dom.asgnDurationSelect.value === 'custom'
-          ? Math.max(10, Math.min(3600, Math.round(Number(dom.asgnCustomDurationInput.value) || 60)))
+        const mins = dom.asgnDurationSelect.value === 'custom'
+          ? Math.max(1, Math.min(60, Math.round(Number(dom.asgnCustomDurationInput.value) || 1)))
           : Number(dom.asgnDurationSelect.value);
+        chosenDuration = mins * 60;
       }
 
       const created = await Storage.createAssignment({

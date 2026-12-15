@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215g" />
-  <link rel="stylesheet" href="css/style.css?v=20261215g" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215h" />
+  <link rel="stylesheet" href="css/style.css?v=20261215h" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -246,15 +246,16 @@
           <div class="control-group" aria-label="練習模式">
             <span class="control-label">模式</span>
             <div class="segmented" id="modeSelector">
-              <button class="seg-btn" data-mode="time" data-duration="30">30秒</button>
-              <button class="seg-btn active" data-mode="time" data-duration="60">60秒</button>
-              <button class="seg-btn" data-mode="time" data-duration="120">120秒</button>
-              <button class="seg-btn" data-mode="custom-time" data-duration="90">自訂秒數</button>
-              <button class="seg-btn" data-mode="passage" data-duration="0">整篇</button>
+              <button class="seg-btn active" data-mode="time" data-minutes="1">1 分鐘</button>
+              <button class="seg-btn" data-mode="time" data-minutes="2">2 分鐘</button>
+              <button class="seg-btn" data-mode="time" data-minutes="3">3 分鐘</button>
+              <button class="seg-btn" data-mode="time" data-minutes="5">5 分鐘</button>
+              <button class="seg-btn" data-mode="custom-time" data-minutes="3">自訂</button>
+              <button class="seg-btn" data-mode="passage" data-minutes="0">整篇</button>
             </div>
             <div class="custom-duration-inline hidden" id="customDurationWrap">
-              <input type="number" id="customPracticeSecInput" min="10" max="1800" step="5" value="90" aria-label="自訂練習秒數" />
-              <span>秒</span>
+              <input type="number" id="customPracticeSecInput" min="1" max="30" step="1" value="3" aria-label="自訂練習分鐘數" />
+              <span>分鐘</span>
             </div>
           </div>
 
@@ -293,7 +294,7 @@
           </div>
           <div class="hud-card">
             <div class="hud-title" id="timerTitle">剩餘時間</div>
-            <div class="hud-value" id="liveTimer">60s</div>
+            <div class="hud-value" id="liveTimer">01:00</div>
             <div class="hud-sub" id="liveProgressText">進度 0%</div>
           </div>
           <div class="hud-card">
@@ -972,16 +973,16 @@
             </select>
           </div>
           <div class="form-field" id="asgnDurationField">
-            <label for="asgnDurationSelect">限時秒數</label>
+            <label for="asgnDurationSelect">限時分鐘</label>
             <select id="asgnDurationSelect" class="select-input">
-              <option value="30">30 秒</option>
-              <option value="60" selected>60 秒</option>
-              <option value="120">120 秒（2 分鐘）</option>
-              <option value="180">180 秒（3 分鐘）</option>
-              <option value="300">300 秒（5 分鐘）</option>
-              <option value="custom">自訂秒數...</option>
+              <option value="1" selected>1 分鐘</option>
+              <option value="2">2 分鐘</option>
+              <option value="3">3 分鐘</option>
+              <option value="5">5 分鐘</option>
+              <option value="10">10 分鐘</option>
+              <option value="custom">自訂分鐘...</option>
             </select>
-            <input type="number" id="asgnCustomDurationInput" class="hidden" min="10" max="3600" step="5" placeholder="輸入秒數（10～3600）" style="margin-top:6px;" />
+            <input type="number" id="asgnCustomDurationInput" class="hidden" min="1" max="60" step="1" placeholder="輸入分鐘數（1～60）" style="margin-top:6px;" />
           </div>
         </div>
 
@@ -1101,12 +1102,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215g"></script>
-  <script src="js/ime-data.js?v=20261215g"></script>
-  <script src="js/texts.js?v=20261215g"></script>
-  <script src="js/engine.js?v=20261215g"></script>
-  <script src="js/storage.js?v=20261215g"></script>
-  <script src="js/keyboard.js?v=20261215g"></script>
-  <script src="js/app.js?v=20261215g"></script>
+  <script src="js/config.js?v=20261215h"></script>
+  <script src="js/ime-data.js?v=20261215h"></script>
+  <script src="js/texts.js?v=20261215h"></script>
+  <script src="js/engine.js?v=20261215h"></script>
+  <script src="js/storage.js?v=20261215h"></script>
+  <script src="js/keyboard.js?v=20261215h"></script>
+  <script src="js/app.js?v=20261215h"></script>
 </body>
 </html>
