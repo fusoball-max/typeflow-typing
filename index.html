@@ -88,7 +88,7 @@
       <div class="auth-form-panel">
         <div class="auth-form-head">
           <h2 id="gateHeadingTitle">歡迎回來！</h2>
-          <p id="gateHeadingSub">請輸入你的校園帳號與密碼</p>
+          <p id="gateHeadingSub">請輸入帳號與密碼</p>
         </div>
 
         <div class="auth-gate-status hidden" id="gateCloudError"></div>
@@ -99,7 +99,7 @@
               <label for="gateEmailInput">帳號</label>
               <div class="input-with-icon">
                 <span class="field-icon" aria-hidden="true">👤</span>
-                <input type="text" id="gateEmailInput" placeholder="請輸入帳號（如 p3a01）或信箱" autocomplete="username" required />
+                <input type="text" id="gateEmailInput" placeholder="請輸入帳號" autocomplete="username" required />
               </div>
             </div>
             <div class="form-field">
@@ -131,14 +131,6 @@
                 <span>輸代碼、班級與座號即可交卷</span>
               </div>
             </button>
-          </div>
-
-          <p class="gate-closed-note">老師、管理員與已配發帳號同學請由上方登入。</p>
-
-          <div class="auth-role-footer">
-            <span class="role-pill role-student">🎒 學生</span>
-            <span class="role-pill role-teacher">👩‍🏫 老師</span>
-            <span class="role-pill role-admin">👑 管理員</span>
           </div>
         </div>
 
@@ -527,16 +519,16 @@
               <div class="form-row-2">
                 <div class="form-field">
                   <label for="joinClassInput">班級</label>
-                  <input type="text" id="joinClassInput" maxlength="20" placeholder="例如：P1A" required />
+                  <input type="text" id="joinClassInput" maxlength="20" placeholder="請輸入班級" required />
                 </div>
                 <div class="form-field">
                   <label for="joinStudentNoInput">座號 / 學號</label>
-                  <input type="text" id="joinStudentNoInput" maxlength="16" placeholder="例如：01" required />
+                  <input type="text" id="joinStudentNoInput" maxlength="16" placeholder="請輸入座號或學號" required />
                 </div>
               </div>
               <div class="form-field">
-                <label for="joinStudentNameInput">姓名（選填，已建帳班級會依班級座號自動對應）</label>
-                <input type="text" id="joinStudentNameInput" maxlength="24" placeholder="例如：任同學（留空將自動對應）" />
+                <label for="joinStudentNameInput">姓名（選填）</label>
+                <input type="text" id="joinStudentNameInput" maxlength="24" placeholder="請輸入姓名（選填）" />
               </div>
               <p class="form-message hidden" id="joinClassroomMessage"></p>
               <button type="submit" class="primary-btn full-btn" id="joinClassroomBtn">領取題目並開始測評 →</button>
