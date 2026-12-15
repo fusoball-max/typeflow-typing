@@ -2696,6 +2696,12 @@ button, input, textarea, select {
   font-size: 0.86rem;
 }
 
+.pwd-section-divider {
+  height: 1px;
+  background: var(--border-strong);
+  margin: 18px 0 16px;
+}
+
 .admin-row-actions {
   display: flex;
   gap: 6px;

@@ -61,6 +61,7 @@
     adminUsersCache: [],
     pickClassesTargetUserId: null,
     pickClassesSelected: new Set(),
+    resetPwdTargetUserId: null,
     detailAssignmentId: null,
     prefs: Storage.getPrefs(),
   };
@@ -213,6 +214,22 @@
     profileStudentNoInput: document.getElementById('profileStudentNoInput'),
     profileUpdateMessage: document.getElementById('profileUpdateMessage'),
     logoutBtn: document.getElementById('logoutBtn'),
+    changeOwnPwdForm: document.getElementById('changeOwnPwdForm'),
+    ownNewPwdInput: document.getElementById('ownNewPwdInput'),
+    ownConfirmPwdInput: document.getElementById('ownConfirmPwdInput'),
+    ownPwdMessage: document.getElementById('ownPwdMessage'),
+    submitOwnPwdBtn: document.getElementById('submitOwnPwdBtn'),
+
+    // Admin Reset Password Modal
+    adminResetPwdModal: document.getElementById('adminResetPwdModal'),
+    closeAdminResetPwdModal: document.getElementById('closeAdminResetPwdModal'),
+    resetPwdTargetLabel: document.getElementById('resetPwdTargetLabel'),
+    adminResetPwdForm: document.getElementById('adminResetPwdForm'),
+    adminResetPwdInput: document.getElementById('adminResetPwdInput'),
+    genResetPwdBtn: document.getElementById('genResetPwdBtn'),
+    adminResetPwdMessage: document.getElementById('adminResetPwdMessage'),
+    cancelAdminResetPwdBtn: document.getElementById('cancelAdminResetPwdBtn'),
+    submitAdminResetPwdBtn: document.getElementById('submitAdminResetPwdBtn'),
 
     // History & Leaderboard
     historyStorageHint: document.getElementById('historyStorageHint'),
@@ -1236,6 +1253,7 @@
     if (!dom.assignmentDetailModal.classList.contains('hidden')) return;
     if (!dom.adminCreateUserModal.classList.contains('hidden')) return;
     if (!dom.pickClassesModal.classList.contains('hidden')) return;
+    if (!dom.adminResetPwdModal.classList.contains('hidden')) return;
 
     dom.imeInput.focus({ preventScroll: true });
     dom.typingCard.classList.add('focused');
@@ -1982,6 +2000,7 @@
             <td>
               <div class="admin-row-actions">
                 <button type="button" class="ghost-btn accent-ghost tiny-btn" data-admin-act="save">儲存</button>
+                <button type="button" class="ghost-btn tiny-btn" data-admin-act="reset-pwd">🔑 改密</button>
                 ${isSelf ? '' : `<button type="button" class="ghost-btn ${active ? 'danger-ghost' : ''} tiny-btn" data-admin-act="toggle" data-active="${active ? '1' : '0'}">${active ? '停用' : '啟用'}</button>`}
               </div>
             </td>
@@ -2281,6 +2300,9 @@
     dom.profileClassInput.value = user.className || '';
     dom.profileStudentNoInput.value = user.studentNo || '';
     dom.profileUpdateMessage.classList.add('hidden');
+    dom.ownNewPwdInput.value = '';
+    dom.ownConfirmPwdInput.value = '';
+    dom.ownPwdMessage.classList.add('hidden');
     dom.authModal.classList.remove('hidden');
   }
 
@@ -2316,6 +2338,82 @@
     state.activeAssignment = null;
     updateActiveAssignmentBanner();
     showAuthGate();
+  });
+
+  // 自主修改登入密碼
+  dom.changeOwnPwdForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p1 = dom.ownNewPwdInput.value.trim();
+    const p2 = dom.ownConfirmPwdInput.value.trim();
+    dom.ownPwdMessage.classList.remove('hidden');
+
+    if (p1.length < 6) {
+      dom.ownPwdMessage.textContent = '❌ 新密碼至少需要 6 碼。';
+      return;
+    }
+    if (p1 !== p2) {
+      dom.ownPwdMessage.textContent = '❌ 兩次輸入的新密碼不一致，請重新確認。';
+      return;
+    }
+
+    dom.submitOwnPwdBtn.disabled = true;
+    dom.ownPwdMessage.textContent = '正在更新密碼...';
+    try {
+      await Storage.changeOwnPassword(p1);
+      dom.ownNewPwdInput.value = '';
+      dom.ownConfirmPwdInput.value = '';
+      dom.ownPwdMessage.textContent = '✅ 密碼已更新成功！下次請使用新密碼登入。';
+    } catch (err) {
+      dom.ownPwdMessage.textContent = '❌ 更新失敗：' + (err.message || '請稍後再試');
+    } finally {
+      dom.submitOwnPwdBtn.disabled = false;
+    }
+  });
+
+  // 管理員重設他人密碼彈窗
+  function openAdminResetPwdModal(userId) {
+    const u = state.adminUsersCache.find((x) => String(x.id) === String(userId));
+    if (!u) return;
+    state.resetPwdTargetUserId = u.id;
+    dom.resetPwdTargetLabel.textContent = `帳號：${u.display_name || ''}（${u.email || ''}）`;
+    dom.adminResetPwdInput.value = '';
+    dom.adminResetPwdMessage.classList.add('hidden');
+    dom.adminResetPwdModal.classList.remove('hidden');
+    dom.adminResetPwdInput.focus();
+  }
+
+  function closeAdminResetPwdModal() {
+    dom.adminResetPwdModal.classList.add('hidden');
+  }
+
+  dom.closeAdminResetPwdModal.addEventListener('click', closeAdminResetPwdModal);
+  dom.cancelAdminResetPwdBtn.addEventListener('click', closeAdminResetPwdModal);
+
+  dom.genResetPwdBtn.addEventListener('click', () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let pwd = '';
+    for (let i = 0; i < 8; i++) pwd += chars[Math.floor(Math.random() * chars.length)];
+    dom.adminResetPwdInput.value = pwd;
+  });
+
+  dom.adminResetPwdForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newPwd = dom.adminResetPwdInput.value.trim();
+    dom.adminResetPwdMessage.classList.remove('hidden');
+    if (newPwd.length < 6) {
+      dom.adminResetPwdMessage.textContent = '❌ 新密碼至少需要 6 碼。';
+      return;
+    }
+    dom.submitAdminResetPwdBtn.disabled = true;
+    dom.adminResetPwdMessage.textContent = '正在重設密碼...';
+    try {
+      await Storage.adminResetPassword(state.resetPwdTargetUserId, newPwd);
+      dom.adminResetPwdMessage.textContent = `✅ 密碼已成功重設為「${newPwd}」，請妥善通知該使用者！`;
+    } catch (err) {
+      dom.adminResetPwdMessage.textContent = '❌ ' + (err.message || '重設失敗');
+    } finally {
+      dom.submitAdminResetPwdBtn.disabled = false;
+    }
   });
 
   // ======================== 管理員後台：單筆與批量建立帳號 ========================
@@ -2608,6 +2706,11 @@
 
     if (act === 'pick-classes') {
       openPickClassesModal(uid);
+      return;
+    }
+
+    if (act === 'reset-pwd') {
+      openAdminResetPwdModal(uid);
       return;
     }
 

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215j" />
-  <link rel="stylesheet" href="css/style.css?v=20261215j" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215k" />
+  <link rel="stylesheet" href="css/style.css?v=20261215k" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -980,6 +980,49 @@
           <button type="submit" class="primary-btn">儲存個人資料</button>
         </div>
       </form>
+
+      <div class="pwd-section-divider"></div>
+
+      <form id="changeOwnPwdForm" class="modal-form">
+        <div class="form-field">
+          <label>修改登入密碼（至少 6 碼）</label>
+          <div class="form-row-2">
+            <input type="password" id="ownNewPwdInput" minlength="6" placeholder="輸入新密碼" autocomplete="new-password" required />
+            <input type="password" id="ownConfirmPwdInput" minlength="6" placeholder="再輸入一次確認" autocomplete="new-password" required />
+          </div>
+        </div>
+        <p class="form-message hidden" id="ownPwdMessage"></p>
+        <div class="modal-footer">
+          <button type="submit" class="ghost-btn accent-ghost" id="submitOwnPwdBtn">🔑 更新我的密碼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================== 管理員重設他人密碼彈窗 ======================== -->
+  <div class="modal-backdrop hidden" id="adminResetPwdModal" role="dialog" aria-modal="true" aria-labelledby="adminResetPwdTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="resetPwdTargetLabel">重設密碼</span>
+          <h2 id="adminResetPwdTitle">為帳號設定新密碼</h2>
+        </div>
+        <button class="icon-btn" id="closeAdminResetPwdModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="adminResetPwdForm" class="modal-form">
+        <div class="form-field">
+          <div class="label-with-action">
+            <label for="adminResetPwdInput">新密碼（至少 6 碼）</label>
+            <button type="button" class="ghost-btn tiny-btn" id="genResetPwdBtn">🎲 隨機密碼</button>
+          </div>
+          <input type="text" id="adminResetPwdInput" minlength="6" placeholder="輸入新密碼（如 123456 或隨機碼）" required />
+        </div>
+        <p class="form-message hidden" id="adminResetPwdMessage"></p>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelAdminResetPwdBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitAdminResetPwdBtn">確認重設密碼</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1160,12 +1203,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215j"></script>
-  <script src="js/ime-data.js?v=20261215j"></script>
-  <script src="js/texts.js?v=20261215j"></script>
-  <script src="js/engine.js?v=20261215j"></script>
-  <script src="js/storage.js?v=20261215j"></script>
-  <script src="js/keyboard.js?v=20261215j"></script>
-  <script src="js/app.js?v=20261215j"></script>
+  <script src="js/config.js?v=20261215k"></script>
+  <script src="js/ime-data.js?v=20261215k"></script>
+  <script src="js/texts.js?v=20261215k"></script>
+  <script src="js/engine.js?v=20261215k"></script>
+  <script src="js/storage.js?v=20261215k"></script>
+  <script src="js/keyboard.js?v=20261215k"></script>
+  <script src="js/app.js?v=20261215k"></script>
 </body>
 </html>

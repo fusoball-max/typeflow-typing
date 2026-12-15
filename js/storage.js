@@ -416,6 +416,71 @@
     return currentUser;
   }
 
+  async function changeOwnPassword(newPassword) {
+    if (!currentUser || currentUser.role === 'guest') {
+      throw new Error('請先登入帳號後再修改密碼');
+    }
+    const pwd = String(newPassword || '').trim();
+    if (pwd.length < 6) {
+      throw new Error('新密碼至少需要 6 碼');
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { error } = await supabaseClient.auth.updateUser({ password: pwd });
+      if (error) throw error;
+    }
+    return { ok: true };
+  }
+
+  async function adminResetPassword(userId, newPassword) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('僅管理員可重設他人密碼');
+    }
+    const pwd = String(newPassword || '').trim();
+    if (pwd.length < 6) {
+      throw new Error('新密碼至少需要 6 碼');
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const accessToken = sessionData && sessionData.session && sessionData.session.access_token;
+      if (!accessToken) {
+        throw new Error('登入憑證已過期，請重新登入管理員帳號');
+      }
+
+      const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
+      const baseUrl = normalizeSupabaseUrl(cfg && cfg.url);
+      const publishableKey = String((cfg && cfg.anonKey) || '').trim();
+
+      let resp;
+      try {
+        resp = await fetch(`${baseUrl}/functions/v1/admin-create-users`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: publishableKey,
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            action: 'reset_password',
+            userId,
+            newPassword: pwd,
+          }),
+        });
+      } catch {
+        throw new Error('無法連線至管理服務，請確認已部署最新版雲端函式');
+      }
+
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data || !data.ok) {
+        throw new Error((data && (data.error || data.message)) || `重設失敗（HTTP ${resp.status}）`);
+      }
+      return data;
+    }
+
+    return { ok: true, message: '單機模式已更新密碼' };
+  }
+
   // ======================== 管理員專屬：帳號與角色管理 ========================
   async function listAllProfiles() {
     if (!currentUser || currentUser.role !== 'admin') {
@@ -692,56 +757,28 @@
     const speedKey = isEn ? 'wpm' : 'cpm';
 
     if (supabaseClient && currentUser && currentUser.isCloud) {
-      const { data, error } = await supabaseClient
-        .from('typing_records')
-        .select('wpm, cpm, accuracy, mode, duration_seconds, created_at, user_id, profiles(display_name, class_name)')
-        .eq('language', language)
-        .limit(250);
+      const { data, error } = await supabaseClient.rpc('get_leaderboard', {
+        p_language: language,
+        p_board: board,
+      });
 
-      if (!error && data) {
-        const byUser = new Map();
-        data.forEach((r) => {
-          const uid = r.user_id;
-          const pName = (r.profiles && r.profiles.display_name) || '匿名選手';
-          const pClass = (r.profiles && r.profiles.class_name) ? ` (${r.profiles.class_name})` : '';
-          const cur = byUser.get(uid) || {
-            displayName: pName + pClass,
-            wpm: 0,
-            cpm: 0,
-            accuracy: 0,
-            sessions: 0,
-            createdAt: r.created_at,
-            isYou: uid === currentUser.id,
+      if (!error && Array.isArray(data)) {
+        return data.map((item) => {
+          const speedVal = isEn ? item.wpm : item.cpm;
+          const accVal = Number(item.accuracy || 0);
+          const g = window.TypeFlowEngine.calculateGrade(language, speedVal, accVal);
+          return {
+            displayName: item.display_name || '匿名同學',
+            wpm: item.wpm || 0,
+            cpm: item.cpm || 0,
+            accuracy: accVal,
+            sessions: item.sessions || 1,
+            createdAt: item.created_at,
+            isYou: Boolean(item.is_you),
+            grade: g.grade,
+            gradeTone: g.tone,
           };
-          cur.sessions += 1;
-          const acc = Number(r.accuracy);
-          if (acc >= 80 && r[speedKey] > cur[speedKey]) {
-            cur.wpm = r.wpm;
-            cur.cpm = r.cpm;
-            cur.accuracy = acc;
-            cur.createdAt = r.created_at;
-          } else if (cur[speedKey] === 0 && acc > cur.accuracy) {
-            cur.wpm = r.wpm;
-            cur.cpm = r.cpm;
-            cur.accuracy = acc;
-          }
-          byUser.set(uid, cur);
         });
-
-        let list = Array.from(byUser.values()).map((item) => {
-          const g = window.TypeFlowEngine.calculateGrade(language, item[speedKey], item.accuracy);
-          return Object.assign(item, { grade: g.grade, gradeTone: g.tone });
-        });
-
-        if (board === 'speed') {
-          list = list.filter((x) => x.accuracy >= 80 && x[speedKey] > 0);
-          list.sort((a, b) => b[speedKey] - a[speedKey] || b.accuracy - a.accuracy);
-        } else if (board === 'accuracy') {
-          list.sort((a, b) => b.accuracy - a.accuracy || b[speedKey] - a[speedKey]);
-        } else {
-          list.sort((a, b) => b.sessions - a.sessions || b[speedKey] - a[speedKey]);
-        }
-        return list.slice(0, 20);
       }
     }
 
@@ -1255,9 +1292,11 @@
     signUp,
     signOut,
     updateOwnProfile,
+    changeOwnPassword,
     listAllProfiles,
     adminUpdateUser,
     adminCreateUsers,
+    adminResetPassword,
     downloadUserImportTemplateCsv,
     parseClassList,
     listClassStudents,
