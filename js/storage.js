@@ -823,6 +823,7 @@
           max_attempts: Number(payload.maxAttempts || 3),
           content: payload.content.trim().replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' '),
           grade_preset: payload.gradePreset || 'standard',
+          allow_pinyin: payload.allowPinyin !== false,
           is_active: true,
           expires_at: expiresAt,
         })
@@ -845,6 +846,7 @@
       max_attempts: Number(payload.maxAttempts || 3),
       content: payload.content.trim().replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' '),
       grade_preset: payload.gradePreset || 'standard',
+      allow_pinyin: payload.allowPinyin !== false,
       is_active: true,
       starts_at: new Date().toISOString(),
       expires_at: expiresAt,

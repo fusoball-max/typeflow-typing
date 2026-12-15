@@ -265,6 +265,8 @@
     asgnMaxAttemptsSelect: document.getElementById('asgnMaxAttemptsSelect'),
     asgnGradePresetSelect: document.getElementById('asgnGradePresetSelect'),
     asgnValidDaysSelect: document.getElementById('asgnValidDaysSelect'),
+    asgnPinyinField: document.getElementById('asgnPinyinField'),
+    asgnPinyinSelect: document.getElementById('asgnPinyinSelect'),
     asgnTemplatePicker: document.getElementById('asgnTemplatePicker'),
     asgnContentInput: document.getElementById('asgnContentInput'),
     createAsgnMessage: document.getElementById('createAsgnMessage'),
@@ -547,13 +549,21 @@
     });
   }
 
+  function getEffectiveAssistMode() {
+    if (state.activeAssignment && isChineseLang(state.lang)) {
+      return state.activeAssignment.assignment.allow_pinyin !== false ? 'pinyin' : 'none';
+    }
+    return state.prefs.assistMode;
+  }
+
   function createCharSpan(ch) {
     const span = document.createElement('span');
     span.className = 'char' + (ch === ' ' ? ' space-char' : '');
 
-    // 中文模式下若開啟拼音提示，為中文字加上 Ruby 拼音上標
-    if (isChineseLang(state.lang) && state.prefs.assistMode === 'pinyin' && /[\u4e00-\u9fff]/.test(ch)) {
-      const guide = ImeData.getCharGuide(ch, state.prefs.assistMode, state.lang);
+    // 中文模式下依目前有效設定（自由練習看個人偏好，測評模式強制依老師設定）加上 Ruby 拼音上標
+    const assist = getEffectiveAssistMode();
+    if (isChineseLang(state.lang) && assist === 'pinyin' && /[\u4e00-\u9fff]/.test(ch)) {
+      const guide = ImeData.getCharGuide(ch, assist, state.lang);
       if (guide && guide.ruby) {
         const ruby = document.createElement('ruby');
         ruby.appendChild(document.createTextNode(ch));
@@ -805,7 +815,7 @@
   }
 
   function updateGuideBar(nextChar) {
-    const assist = isChineseLang(state.lang) ? state.prefs.assistMode : 'en';
+    const assist = isChineseLang(state.lang) ? getEffectiveAssistMode() : 'en';
     const hideGuide = isChineseLang(state.lang) && assist === 'none';
     dom.guideBar.classList.toggle('hidden', hideGuide);
 
@@ -1401,9 +1411,12 @@
 
     const nextAttempt = Math.min(assignment.max_attempts, attemptsUsed + 1);
     const noText = studentNo ? `（${studentNo}）` : '';
+    const pinyinHintText = isChineseLang(assignment.language)
+      ? ` · ${assignment.allow_pinyin !== false ? '拼音提示：開' : '拼音提示：關'}`
+      : '';
     dom.bannerCodeTag.textContent = `代碼 ${assignment.code}`;
     dom.bannerAssignmentTitle.textContent = `${assignment.title} · ${assignment.class_name}`;
-    dom.bannerStudentMeta.textContent = `學生：${studentName}${noText} · 已提交 ${attemptsUsed} / ${assignment.max_attempts} 次（本輪第 ${nextAttempt} 次）`;
+    dom.bannerStudentMeta.textContent = `學生：${studentName}${noText} · 已提交 ${attemptsUsed} / ${assignment.max_attempts} 次（本輪第 ${nextAttempt} 次）${pinyinHintText}`;
   }
 
   function enterAssignmentMode(assignment, studentName, studentNo, className, attemptsUsed) {
@@ -1538,6 +1551,9 @@
           const unit = a.language === 'en' ? 'WPM' : '字/分';
           const modeLabel = a.mode === 'time' ? `限時 ${formatDurationLabel(a.duration_seconds)}` : '整篇完成';
           const expLabel = a.expires_at ? `截止 ${formatDateShort(a.expires_at)}` : '永久有效';
+          const pinyinTag = isChineseLang(a.language)
+            ? `<span>${a.allow_pinyin !== false ? '拼音提示：開' : '拼音提示：關'}</span>`
+            : '';
           const leaveCount = (a.leaves || []).length;
           const classStudentTotal = allStudents.filter((s) => s.className === a.class_name).length;
           const completionText = classStudentTotal > 0
@@ -1558,6 +1574,7 @@
                     <span>${escapeHtml(Texts.getLanguageLabel(a.language))} · ${escapeHtml(modeLabel)} · ${a.content.length} 字</span>
                     <span>最多 ${a.max_attempts} 次（取最高分）</span>
                     <span>標準：${escapeHtml(getGradePresetLabel(a.grade_preset))}</span>
+                    ${pinyinTag}
                     <span>${escapeHtml(expLabel)}</span>
                     ${leaveCount > 0 ? `<span>請假補測：${leaveCount} 人</span>` : ''}
                   </div>
@@ -2487,6 +2504,8 @@
     const isTime = dom.asgnModeSelect.value === 'time';
     dom.asgnDurationField.classList.toggle('hidden', !isTime);
     dom.asgnCustomDurationInput.classList.toggle('hidden', !isTime || dom.asgnDurationSelect.value !== 'custom');
+    dom.asgnPinyinField.classList.toggle('hidden', dom.asgnLangSelect.value === 'en');
+    dom.asgnPinyinSelect.value = 'true';
     populateAssignmentClassSelector();
     populateTemplatePicker();
     dom.createAssignmentModal.classList.remove('hidden');
@@ -2499,7 +2518,10 @@
   dom.closeCreateAsgnModal.addEventListener('click', closeCreateAsgnModal);
   dom.cancelCreateAsgnBtn.addEventListener('click', closeCreateAsgnModal);
 
-  dom.asgnLangSelect.addEventListener('change', populateTemplatePicker);
+  dom.asgnLangSelect.addEventListener('change', () => {
+    dom.asgnPinyinField.classList.toggle('hidden', dom.asgnLangSelect.value === 'en');
+    populateTemplatePicker();
+  });
   dom.asgnModeSelect.addEventListener('change', () => {
     const isTime = dom.asgnModeSelect.value === 'time';
     dom.asgnDurationField.classList.toggle('hidden', !isTime);
@@ -2564,6 +2586,7 @@
         durationSeconds: chosenDuration,
         maxAttempts: Number(dom.asgnMaxAttemptsSelect.value),
         gradePreset: dom.asgnGradePresetSelect.value,
+        allowPinyin: dom.asgnPinyinSelect.value !== 'false',
         validDays: Number(dom.asgnValidDaysSelect.value),
         content,
       });

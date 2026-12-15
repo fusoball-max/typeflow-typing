@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215h" />
-  <link rel="stylesheet" href="css/style.css?v=20261215h" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215i" />
+  <link rel="stylesheet" href="css/style.css?v=20261215i" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -1016,6 +1016,14 @@
           </div>
         </div>
 
+        <div class="form-field" id="asgnPinyinField">
+          <label for="asgnPinyinSelect">中文拼音提示設定</label>
+          <select id="asgnPinyinSelect" class="select-input">
+            <option value="true" selected>開啟拼音提示（適合低年級／練習）</option>
+            <option value="false">關閉拼音提示（適合正式測驗）</option>
+          </select>
+        </div>
+
         <div class="form-field">
           <div class="label-with-action">
             <label for="asgnContentInput">測評文本內容</label>
@@ -1102,12 +1110,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215h"></script>
-  <script src="js/ime-data.js?v=20261215h"></script>
-  <script src="js/texts.js?v=20261215h"></script>
-  <script src="js/engine.js?v=20261215h"></script>
-  <script src="js/storage.js?v=20261215h"></script>
-  <script src="js/keyboard.js?v=20261215h"></script>
-  <script src="js/app.js?v=20261215h"></script>
+  <script src="js/config.js?v=20261215i"></script>
+  <script src="js/ime-data.js?v=20261215i"></script>
+  <script src="js/texts.js?v=20261215i"></script>
+  <script src="js/engine.js?v=20261215i"></script>
+  <script src="js/storage.js?v=20261215i"></script>
+  <script src="js/keyboard.js?v=20261215i"></script>
+  <script src="js/app.js?v=20261215i"></script>
 </body>
 </html>
