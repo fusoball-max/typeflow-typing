@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="dark">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,8 +21,10 @@
 
       <nav class="nav-tabs" aria-label="主導覽">
         <button class="nav-tab active" data-view="practice">打字練習</button>
+        <button class="nav-tab" data-view="classroom">課堂代碼</button>
         <button class="nav-tab" data-view="history">練習紀錄</button>
         <button class="nav-tab" data-view="leaderboard">排行榜</button>
+        <button class="nav-tab" data-view="teacher">教師後台</button>
       </nav>
 
       <div class="topbar-actions">
@@ -37,8 +39,8 @@
         <button class="icon-btn" id="keyboardToggleBtn" title="顯示／隱藏虛擬鍵盤" aria-pressed="true">
           <span class="icon-label">⌨️</span>
         </button>
-        <button class="icon-btn" id="themeToggleBtn" title="切換深色／淺色主題">
-          <span class="icon-label" id="themeIcon">☀️</span>
+        <button class="icon-btn" id="themeToggleBtn" title="切換日間活潑／星空護眼主題">
+          <span class="icon-label" id="themeIcon">🌙</span>
         </button>
         <button class="account-btn" id="authOpenBtn">
           <span class="status-dot" id="backendStatusDot"></span>
@@ -51,8 +53,20 @@
     <main class="main-content">
       <!-- ======================== 視圖 1：打字練習 ======================== -->
       <section id="view-practice" class="view active">
+        <!-- 課堂測評進行中橫幅（透過 6 位數代碼進入時顯示） -->
+        <div class="assignment-banner hidden" id="activeAssignmentBanner">
+          <div class="assignment-banner-info">
+            <span class="assignment-code-tag" id="bannerCodeTag">代碼 123456</span>
+            <div>
+              <strong id="bannerAssignmentTitle">課堂測評任務</strong>
+              <span class="assignment-banner-sub" id="bannerStudentMeta">學生：— · 第 1 / 3 次</span>
+            </div>
+          </div>
+          <button type="button" class="ghost-btn danger-ghost" id="exitAssignmentBtn">離開測評模式</button>
+        </div>
+
         <!-- 控制工具列 -->
-        <div class="control-bar">
+        <div class="control-bar" id="practiceControlBar">
           <div class="control-group" aria-label="語言切換">
             <span class="control-label">語言</span>
             <div class="segmented" id="langSelector">
@@ -320,6 +334,92 @@
           </table>
         </div>
       </section>
+
+      <!-- ======================== 視圖 4：學生 6 位數課堂代碼入口 ======================== -->
+      <section id="view-classroom" class="view">
+        <div class="classroom-wrap">
+          <div class="classroom-card">
+            <span class="modal-badge">免註冊 · 快速繳交作業</span>
+            <h1 class="section-title">輸入 6 位數課堂代碼</h1>
+            <p class="section-desc">輸入老師提供的 6 位數字課堂代碼與你的姓名，完成測評後成績將自動送交給老師。</p>
+
+            <form id="joinClassroomForm" class="modal-form classroom-form">
+              <div class="form-field">
+                <label for="joinCodeInput">6 位數課堂代碼</label>
+                <input
+                  type="text"
+                  id="joinCodeInput"
+                  class="code-big-input"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="例如：123456"
+                  required
+                />
+              </div>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="joinStudentNameInput">學生姓名</label>
+                  <input type="text" id="joinStudentNameInput" maxlength="24" placeholder="請輸入真實姓名" required />
+                </div>
+                <div class="form-field">
+                  <label for="joinStudentNoInput">座號 / 學號（選填）</label>
+                  <input type="text" id="joinStudentNoInput" maxlength="16" placeholder="例如：08" />
+                </div>
+              </div>
+              <p class="form-message hidden" id="joinClassroomMessage"></p>
+              <button type="submit" class="primary-btn full-btn" id="joinClassroomBtn">領取題目並開始測評 →</button>
+            </form>
+
+            <div class="classroom-tip" id="classroomModeTip">
+              💡 <strong>本機預覽提示</strong>：你可以直接輸入示範代碼 <code>123456</code> 立即體驗學生領題與交卷流程，再到「教師後台」查看剛交上來的成績！
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 視圖 5：教師管理後台 ======================== -->
+      <section id="view-teacher" class="view">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">教師出題與成績後台</h1>
+            <p class="section-desc" id="teacherBackendHint">目前為本機預覽模式（資料存於瀏覽器）；連結 Supabase 並登入教師帳號後即啟用跨裝置公網收卷。</p>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="ghost-btn" id="teacherRefreshBtn">↻ 重新整理</button>
+            <button type="button" class="primary-btn" id="openCreateAssignmentBtn">+ 建立 6 位數課堂測評</button>
+          </div>
+        </div>
+
+        <!-- 若已連結 Supabase 但尚未登入，提示登入 -->
+        <div class="info-banner hidden" id="teacherLoginNotice">
+          <strong>請先登入教師帳號</strong>
+          <p>你已連結 Supabase 雲端資料庫，請點擊右上角帳號按鈕登入（或註冊）教師帳號，即可建立任務並查看全班學生繳交紀錄。</p>
+        </div>
+
+        <div class="summary-grid" id="teacherSummaryGrid">
+          <div class="summary-card">
+            <span class="summary-label">已建立任務數</span>
+            <strong class="summary-val" id="tStatAssignments">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">進行中任務</span>
+            <strong class="summary-val accent" id="tStatActive">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">累計收卷次數</span>
+            <strong class="summary-val" id="tStatSubmissions">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">資料連線狀態</span>
+            <strong class="summary-val" id="tStatStorageMode" style="font-size:1.1rem">本機預覽</strong>
+          </div>
+        </div>
+
+        <div class="assignment-list" id="teacherAssignmentList"></div>
+        <div class="empty-state hidden" id="teacherEmptyState">
+          尚未建立任何測評任務，點擊右上角「+ 建立 6 位數課堂測評」立即出題！
+        </div>
+      </section>
     </main>
 
     <!-- 頁尾 -->
@@ -475,9 +575,166 @@
     </div>
   </div>
 
+  <!-- ======================== 建立課堂測評彈窗（教師端） ======================== -->
+  <div class="modal-backdrop hidden" id="createAssignmentModal" role="dialog" aria-modal="true" aria-labelledby="createAsgnTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">教師出題</span>
+          <h2 id="createAsgnTitle">建立 6 位數課堂測評任務</h2>
+        </div>
+        <button class="icon-btn" id="closeCreateAsgnModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="createAssignmentForm" class="modal-form">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="asgnTitleInput">任務標題</label>
+            <input type="text" id="asgnTitleInput" maxlength="80" placeholder="例如：第三週《春曉》中文打字測評" required />
+          </div>
+          <div class="form-field">
+            <label for="asgnClassInput">班級名稱</label>
+            <input type="text" id="asgnClassInput" maxlength="32" placeholder="例如：P3A" value="P3A" required />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-field">
+            <label for="asgnLangSelect">測評語言</label>
+            <select id="asgnLangSelect" class="select-input">
+              <option value="zh-TW">繁體中文</option>
+              <option value="zh-CN">简体中文</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="asgnModeSelect">測評模式</label>
+            <select id="asgnModeSelect" class="select-input">
+              <option value="passage">整篇完成</option>
+              <option value="time">限時測評</option>
+            </select>
+          </div>
+          <div class="form-field" id="asgnDurationField">
+            <label for="asgnDurationSelect">限時秒數</label>
+            <select id="asgnDurationSelect" class="select-input">
+              <option value="30">30 秒</option>
+              <option value="60" selected>60 秒</option>
+              <option value="120">120 秒</option>
+              <option value="180">180 秒</option>
+              <option value="300">300 秒</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-field">
+            <label for="asgnMaxAttemptsSelect">可嘗試次數（取最高分）</label>
+            <select id="asgnMaxAttemptsSelect" class="select-input">
+              <option value="1">1 次</option>
+              <option value="3" selected>3 次</option>
+              <option value="5">5 次</option>
+              <option value="10">10 次</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="asgnGradePresetSelect">評分等第標準</label>
+            <select id="asgnGradePresetSelect" class="select-input">
+              <option value="friendly">初學友善（中15/英18為A）</option>
+              <option value="standard" selected>標準（中25/英35為A）</option>
+              <option value="pro">進階挑戰（中40/英50為A）</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="asgnValidDaysSelect">任務有效期</label>
+            <select id="asgnValidDaysSelect" class="select-input">
+              <option value="1">1 天</option>
+              <option value="3">3 天</option>
+              <option value="7" selected>7 天</option>
+              <option value="14">14 天</option>
+              <option value="0">不設限</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <div class="label-with-action">
+            <label for="asgnContentInput">測評文本內容</label>
+            <select id="asgnTemplatePicker" class="select-input compact-select" aria-label="快速套用內建題庫">
+              <option value="">✨ 快速套用內建詩詞 / 範文...</option>
+            </select>
+          </div>
+          <textarea id="asgnContentInput" rows="5" placeholder="輸入或貼上學生要打的題目內容，或從右上方快速套用內建古詩詞與英文範文..." required></textarea>
+        </div>
+
+        <p class="form-message hidden" id="createAsgnMessage"></p>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelCreateAsgnBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitCreateAsgnBtn">發佈並產生 6 位數代碼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================== 任務成績明細與請假管理彈窗 ======================== -->
+  <div class="modal-backdrop hidden" id="assignmentDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailAsgnTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="detailAsgnBadge">代碼 123456</span>
+          <h2 id="detailAsgnTitle">任務成績明細</h2>
+        </div>
+        <button class="icon-btn" id="closeDetailAsgnModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="detail-share-bar">
+        <div class="detail-code-box">
+          <span>學生 6 位數代碼</span>
+          <strong id="detailBigCode">123456</strong>
+        </div>
+        <div class="detail-share-actions">
+          <button type="button" class="ghost-btn" id="copyCodeBtn">📋 複製代碼</button>
+          <button type="button" class="ghost-btn accent-ghost" id="copyShareLinkBtn">🔗 複製學生直達連結</button>
+          <button type="button" class="primary-btn" id="exportCsvBtn">⬇ 匯出 Excel (CSV)</button>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h3>學生繳交紀錄（共 <span id="detailSubCount">0</span> 筆 · 點擊刪除可讓學生重測）</h3>
+        <div class="table-card detail-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>座號</th>
+                <th>姓名</th>
+                <th>第幾次</th>
+                <th>等第</th>
+                <th>速度</th>
+                <th>準確率</th>
+                <th>輸入檢核</th>
+                <th>提交時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="detailSubmissionsBody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="detailSubmissionsEmpty">尚無學生提交紀錄。</div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h3>請假補測名單（任務過期後仍允許名單內學生補交）</h3>
+        <form id="addLeaveForm" class="leave-form">
+          <input type="text" id="leaveStudentNameInput" placeholder="請假學生姓名（需與填寫姓名一致）" maxlength="24" required />
+          <input type="text" id="leaveReasonInput" placeholder="請假原因（選填，如：病假）" maxlength="60" />
+          <button type="submit" class="ghost-btn accent-ghost">+ 加入補測</button>
+        </form>
+        <div class="leave-chips" id="detailLeavesList"></div>
+      </div>
+    </div>
+  </div>
+
   <!--
-    若已啟用 Supabase（第二階段），可取消下方註解載入官方 UMD SDK：
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
+    不需再手動取消註解。
   -->
   <script src="js/config.js"></script>
   <script src="js/ime-data.js"></script>

@@ -235,22 +235,38 @@
 
   /**
    * 等第評分標準（S / A / B / C / 待加強）
+   * preset: 'friendly'（初學友善）| 'standard'（標準）| 'pro'（進階挑戰）
    */
-  function calculateGrade(lang, mainSpeed, accuracy) {
+  function calculateGrade(lang, mainSpeed, accuracy, preset) {
+    const mode = preset || 'standard';
     if (accuracy < 60) {
       return { grade: '待加強', tone: 'danger', note: '準確率低於 60%，建議放慢節奏優先追求正確率' };
     }
     const isZh = lang === 'zh-TW' || lang === 'zh-CN';
-    if (isZh) {
-      if (mainSpeed >= 50 && accuracy >= 96) return { grade: 'S', tone: 'gold', note: '表現卓越！兼顧極高速度與精準度' };
-      if (mainSpeed >= 25 && accuracy >= 90) return { grade: 'A', tone: 'green', note: '優秀表現！節奏穩定流暢' };
-      if (mainSpeed >= 15 && accuracy >= 80) return { grade: 'B', tone: 'blue', note: '良好達標，繼續練習即可突破 A 級' };
-      return { grade: 'C', tone: 'muted', note: '基礎完成，多練習常用詞與指法能明顯提速' };
+
+    const rules = {
+      friendly: isZh
+        ? { s: [30, 92], a: [15, 85], b: [8, 75] }
+        : { s: [35, 92], a: [18, 85], b: [10, 75] },
+      standard: isZh
+        ? { s: [50, 96], a: [25, 90], b: [15, 80] }
+        : { s: [60, 96], a: [35, 92], b: [20, 85] },
+      pro: isZh
+        ? { s: [65, 96], a: [40, 92], b: [25, 85] }
+        : { s: [75, 96], a: [50, 92], b: [30, 85] },
+    };
+
+    const r = rules[mode] || rules.standard;
+    if (mainSpeed >= r.s[0] && accuracy >= r.s[1]) {
+      return { grade: 'S', tone: 'gold', note: '表現卓越！兼顧極高速度與精準度' };
     }
-    if (mainSpeed >= 60 && accuracy >= 96) return { grade: 'S', tone: 'gold', note: 'Outstanding speed and accuracy!' };
-    if (mainSpeed >= 35 && accuracy >= 92) return { grade: 'A', tone: 'green', note: 'Great touch-typing rhythm!' };
-    if (mainSpeed >= 20 && accuracy >= 85) return { grade: 'B', tone: 'blue', note: 'Solid progress — keep aiming for 92%+ accuracy.' };
-    return { grade: 'C', tone: 'muted', note: 'Completed! Focus on home-row accuracy first.' };
+    if (mainSpeed >= r.a[0] && accuracy >= r.a[1]) {
+      return { grade: 'A', tone: 'green', note: '優秀表現！節奏穩定流暢' };
+    }
+    if (mainSpeed >= r.b[0] && accuracy >= r.b[1]) {
+      return { grade: 'B', tone: 'blue', note: '良好達標，繼續練習即可突破 A 級' };
+    }
+    return { grade: 'C', tone: 'muted', note: '基礎完成，多練習常用詞與指法能明顯提速' };
   }
 
   /**
@@ -285,66 +301,77 @@
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    // 背景漸層
+    // 明亮活潑陽光獎狀漸層背景
     const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-    bgGrad.addColorStop(0, '#131720');
-    bgGrad.addColorStop(1, '#1e2536');
+    bgGrad.addColorStop(0, '#fffdf2');
+    bgGrad.addColorStop(0.55, '#eff8ff');
+    bgGrad.addColorStop(1, '#f0fdf4');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 外框與光暈裝飾
-    ctx.strokeStyle = 'rgba(245, 176, 65, 0.45)';
-    ctx.lineWidth = 3;
-    roundRect(ctx, 28, 28, w - 56, h - 56, 24);
+    // 頂部彩虹裝飾條
+    const rainbow = ctx.createLinearGradient(28, 28, w - 28, 28);
+    rainbow.addColorStop(0, '#ff7a29');
+    rainbow.addColorStop(0.35, '#fbbf24');
+    rainbow.addColorStop(0.68, '#34d399');
+    rainbow.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = rainbow;
+    roundRect(ctx, 28, 28, w - 56, 12, 6);
+    ctx.fill();
+
+    // 外框
+    ctx.strokeStyle = '#fdba74';
+    ctx.lineWidth = 4;
+    roundRect(ctx, 28, 28, w - 56, h - 56, 26);
     ctx.stroke();
 
     // 頂部標題
-    ctx.fillStyle = '#f5b041';
-    ctx.font = 'bold 28px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText('⌘ TypeFlow · 字流中英文打字練習成績單', 72, 96);
+    ctx.fillStyle = '#ea580c';
+    ctx.font = 'bold 30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText('★ TypeFlow · 字流打字小達人成績單', 72, 100);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#475569';
     ctx.font = '20px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText(`驗證編號：${data.verifyCode}    日期：${data.dateLabel}`, 72, 134);
+    ctx.fillText(`驗證編號：${data.verifyCode}    日期：${data.dateLabel}`, 72, 138);
 
     // 右上角等第徽章
     const badgeColor =
-      data.gradeTone === 'gold' ? '#f5b041' :
-      data.gradeTone === 'green' ? '#4ade80' :
-      data.gradeTone === 'blue' ? '#60a5fa' :
-      data.gradeTone === 'danger' ? '#f87171' : '#94a3b8';
+      data.gradeTone === 'gold' ? '#ea580c' :
+      data.gradeTone === 'green' ? '#16a34a' :
+      data.gradeTone === 'blue' ? '#0284c7' :
+      data.gradeTone === 'danger' ? '#e11d48' : '#64748b';
 
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    roundRect(ctx, w - 230, 62, 158, 128, 18);
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, w - 230, 62, 158, 128, 20);
     ctx.fill();
     ctx.strokeStyle = badgeColor;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '18px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 18px "Noto Sans TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('評定等第', w - 151, 98);
+    ctx.fillText('獲得等第', w - 151, 98);
     ctx.fillStyle = badgeColor;
     ctx.font = 'bold 54px "Noto Sans TC", sans-serif';
     ctx.fillText(data.grade, w - 151, 162);
     ctx.textAlign = 'left';
 
     // 練習者與題目資訊
-    ctx.fillStyle = '#f1f5f9';
+    ctx.fillStyle = '#1e293b';
     ctx.font = 'bold 34px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.fillText(`練習者：${data.displayName}`, 72, 214);
 
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#475569';
     ctx.font = '22px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.fillText(`題目：${data.passageTitle}（${data.langLabel} · ${data.modeLabel}）`, 72, 254);
 
-    // 4 張核心成績卡
+    // 4 張糖果色核心成績卡
     const cards = [
-      { label: data.speedUnit, value: String(data.mainSpeed), sub: data.secondarySpeed, color: '#f5b041' },
-      { label: '準確率', value: `${data.accuracy}%`, sub: `正確 ${data.correctCount} 字`, color: '#4ade80' },
-      { label: '錯字 / 漏字', value: `${data.wrongCount} / ${data.missingCount}`, sub: `最高連擊 ${data.maxCombo}`, color: '#f87171' },
-      { label: '測驗耗時', value: `${data.durationSeconds}s`, sub: data.modeLabel, color: '#60a5fa' },
+      { label: data.speedUnit, value: String(data.mainSpeed), sub: data.secondarySpeed, bg: '#fff7ed', border: '#fdba74', color: '#ea580c' },
+      { label: '準確率', value: `${data.accuracy}%`, sub: `正確 ${data.correctCount} 字`, bg: '#f0fdf4', border: '#86efac', color: '#16a34a' },
+      { label: '錯字 / 漏字', value: `${data.wrongCount} / ${data.missingCount}`, sub: `最高連擊 ${data.maxCombo}`, bg: '#fdf2f8', border: '#f9a8d4', color: '#db2777' },
+      { label: '測驗耗時', value: `${data.durationSeconds}s`, sub: data.modeLabel, bg: '#f0f9ff', border: '#7dd3fc', color: '#0284c7' },
     ];
 
     const cardW = 248;
@@ -355,42 +382,42 @@
 
     cards.forEach((c, idx) => {
       const x = startX + idx * (cardW + gap);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      roundRect(ctx, x, cardY, cardW, cardH, 16);
+      ctx.fillStyle = c.bg;
+      roundRect(ctx, x, cardY, cardW, cardH, 18);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = c.border;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '20px "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
       ctx.fillText(c.label, x + 22, cardY + 40);
 
       ctx.fillStyle = c.color;
       ctx.font = 'bold 48px Consolas, "JetBrains Mono", monospace';
       ctx.fillText(c.value, x + 22, cardY + 108);
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#64748b';
       ctx.font = '18px "Noto Sans TC", sans-serif';
       ctx.fillText(c.sub, x + 22, cardY + 146);
     });
 
     // 底部防作弊檢核條
-    ctx.fillStyle = data.antiCheatPassed ? 'rgba(74, 222, 128, 0.12)' : 'rgba(248, 113, 113, 0.14)';
-    roundRect(ctx, 72, 502, w - 144, 66, 14);
+    ctx.fillStyle = data.antiCheatPassed ? '#dcfce7' : '#ffe4e6';
+    roundRect(ctx, 72, 502, w - 144, 66, 16);
     ctx.fill();
-    ctx.strokeStyle = data.antiCheatPassed ? 'rgba(74, 222, 128, 0.45)' : 'rgba(248, 113, 113, 0.45)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = data.antiCheatPassed ? '#4ade80' : '#fb7185';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = data.antiCheatPassed ? '#4ade80' : '#f87171';
+    ctx.fillStyle = data.antiCheatPassed ? '#15803d' : '#be123c';
     ctx.font = 'bold 21px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.fillText(`輸入檢核：${data.antiCheatSummary}`, 96, 543);
 
     // 頁尾註記
     ctx.fillStyle = '#64748b';
     ctx.font = '17px "Noto Sans TC", sans-serif';
-    ctx.fillText('TypeFlow 字流中英文打字練習平臺 · 本圖片由瀏覽器即時核發（本機離線模式之姓名為使用者自行填寫）', 72, 616);
+    ctx.fillText('TypeFlow 字流中英文打字練習平臺 · 繼續加油，每天練習 10 分鐘進步看得見！', 72, 616);
 
     const link = document.createElement('a');
     link.download = `TypeFlow_成績單_${data.verifyCode}.png`;

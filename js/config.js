@@ -1,18 +1,17 @@
 /**
- * TypeFlow 設定檔
+ * TypeFlow 設定檔（支援 Supabase 雲端模式與本機離線預覽雙模式）
  *
- * 【離線 / 純前端模式】
- *   保持 url 與 anonKey 為空字串，網站會自動使用瀏覽器 localStorage 儲存紀錄，
- *   不需要後端即可直接開啟使用或部署到 GitHub Pages。
- *
- * 【Supabase 雲端模式（方案 1）】
- *   1. 在 Supabase 建立專案並執行 supabase/schema.sql
- *   2. 將 Project Settings -> API 中的 Project URL 與 anon public key 填入下方
- *   3. 取消 index.html 中 Supabase CDN script 的註解（或自動載入）
+ * 【啟用第二階段 Supabase 雲端模式步驟】
+ *   1. 到 https://supabase.com 建立免費專案
+ *   2. 在 Supabase Dashboard -> SQL Editor 貼上並執行 supabase/schema.sql
+ *   3. 到 Project Settings -> API Keys（或 Data API / API）複製：
+ *      - Project URL（例如 https://xxxxxxxxxxxx.supabase.co）
+ *      - Publishable key（sb_publishable_...）或 Legacy anon public key（eyJ...）
+ *   4. 填入下方 url 與 anonKey，網站就會自動啟用真實雲端登入、教師出題、6 位數課堂代碼與即時排行榜！
  */
 window.TYPEFLOW_CONFIG = {
   supabase: {
     url: '',      // 例如: 'https://xxxxxxxxxxxx.supabase.co'
-    anonKey: '',  // 例如: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    anonKey: '',  // 填入 Publishable key 或 anon public key
   },
 };

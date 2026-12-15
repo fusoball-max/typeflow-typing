@@ -44,6 +44,9 @@
     leaderboardLang: 'zh-TW',
     leaderboardBoard: 'speed',
     pickerCollapsed: false,
+    activeAssignment: null, // { assignment, studentName, studentNo, attemptsUsed }
+    teacherAssignmentsCache: [],
+    detailAssignmentId: null,
     authMode: 'signin',
     prefs: Storage.getPrefs(),
   };
@@ -53,8 +56,10 @@
     navTabs: document.querySelectorAll('.nav-tab'),
     views: {
       practice: document.getElementById('view-practice'),
+      classroom: document.getElementById('view-classroom'),
       history: document.getElementById('view-history'),
       leaderboard: document.getElementById('view-leaderboard'),
+      teacher: document.getElementById('view-teacher'),
     },
     brandHome: document.getElementById('brandHome'),
     fontDownBtn: document.getElementById('fontDownBtn'),
@@ -68,6 +73,13 @@
     authOpenBtn: document.getElementById('authOpenBtn'),
     backendStatusDot: document.getElementById('backendStatusDot'),
     accountLabel: document.getElementById('accountLabel'),
+
+    activeAssignmentBanner: document.getElementById('activeAssignmentBanner'),
+    bannerCodeTag: document.getElementById('bannerCodeTag'),
+    bannerAssignmentTitle: document.getElementById('bannerAssignmentTitle'),
+    bannerStudentMeta: document.getElementById('bannerStudentMeta'),
+    exitAssignmentBtn: document.getElementById('exitAssignmentBtn'),
+    practiceControlBar: document.getElementById('practiceControlBar'),
 
     langSelector: document.getElementById('langSelector'),
     categorySelector: document.getElementById('categorySelector'),
@@ -188,6 +200,63 @@
     leaderboardLangTabs: document.getElementById('leaderboardLangTabs'),
     leaderboardTableHead: document.getElementById('leaderboardTableHead'),
     leaderboardTableBody: document.getElementById('leaderboardTableBody'),
+
+    // Classroom Code (Student)
+    joinClassroomForm: document.getElementById('joinClassroomForm'),
+    joinCodeInput: document.getElementById('joinCodeInput'),
+    joinStudentNameInput: document.getElementById('joinStudentNameInput'),
+    joinStudentNoInput: document.getElementById('joinStudentNoInput'),
+    joinClassroomMessage: document.getElementById('joinClassroomMessage'),
+    joinClassroomBtn: document.getElementById('joinClassroomBtn'),
+    classroomModeTip: document.getElementById('classroomModeTip'),
+
+    // Teacher Console
+    teacherBackendHint: document.getElementById('teacherBackendHint'),
+    teacherRefreshBtn: document.getElementById('teacherRefreshBtn'),
+    openCreateAssignmentBtn: document.getElementById('openCreateAssignmentBtn'),
+    teacherLoginNotice: document.getElementById('teacherLoginNotice'),
+    tStatAssignments: document.getElementById('tStatAssignments'),
+    tStatActive: document.getElementById('tStatActive'),
+    tStatSubmissions: document.getElementById('tStatSubmissions'),
+    tStatStorageMode: document.getElementById('tStatStorageMode'),
+    teacherAssignmentList: document.getElementById('teacherAssignmentList'),
+    teacherEmptyState: document.getElementById('teacherEmptyState'),
+
+    // Create Assignment Modal
+    createAssignmentModal: document.getElementById('createAssignmentModal'),
+    closeCreateAsgnModal: document.getElementById('closeCreateAsgnModal'),
+    cancelCreateAsgnBtn: document.getElementById('cancelCreateAsgnBtn'),
+    createAssignmentForm: document.getElementById('createAssignmentForm'),
+    asgnTitleInput: document.getElementById('asgnTitleInput'),
+    asgnClassInput: document.getElementById('asgnClassInput'),
+    asgnLangSelect: document.getElementById('asgnLangSelect'),
+    asgnModeSelect: document.getElementById('asgnModeSelect'),
+    asgnDurationField: document.getElementById('asgnDurationField'),
+    asgnDurationSelect: document.getElementById('asgnDurationSelect'),
+    asgnMaxAttemptsSelect: document.getElementById('asgnMaxAttemptsSelect'),
+    asgnGradePresetSelect: document.getElementById('asgnGradePresetSelect'),
+    asgnValidDaysSelect: document.getElementById('asgnValidDaysSelect'),
+    asgnTemplatePicker: document.getElementById('asgnTemplatePicker'),
+    asgnContentInput: document.getElementById('asgnContentInput'),
+    createAsgnMessage: document.getElementById('createAsgnMessage'),
+    submitCreateAsgnBtn: document.getElementById('submitCreateAsgnBtn'),
+
+    // Assignment Detail Modal
+    assignmentDetailModal: document.getElementById('assignmentDetailModal'),
+    closeDetailAsgnModal: document.getElementById('closeDetailAsgnModal'),
+    detailAsgnBadge: document.getElementById('detailAsgnBadge'),
+    detailAsgnTitle: document.getElementById('detailAsgnTitle'),
+    detailBigCode: document.getElementById('detailBigCode'),
+    copyCodeBtn: document.getElementById('copyCodeBtn'),
+    copyShareLinkBtn: document.getElementById('copyShareLinkBtn'),
+    exportCsvBtn: document.getElementById('exportCsvBtn'),
+    detailSubCount: document.getElementById('detailSubCount'),
+    detailSubmissionsBody: document.getElementById('detailSubmissionsBody'),
+    detailSubmissionsEmpty: document.getElementById('detailSubmissionsEmpty'),
+    addLeaveForm: document.getElementById('addLeaveForm'),
+    leaveStudentNameInput: document.getElementById('leaveStudentNameInput'),
+    leaveReasonInput: document.getElementById('leaveReasonInput'),
+    detailLeavesList: document.getElementById('detailLeavesList'),
   };
 
   // ======================== 工具函式 ========================
@@ -229,7 +298,7 @@
 
   // ======================== 偏好與鍵盤顯示 ========================
   function applyPrefs() {
-    document.documentElement.dataset.theme = state.prefs.theme || 'dark';
+    document.documentElement.dataset.theme = state.prefs.theme || 'light';
     document.documentElement.style.setProperty('--typing-font-scale', String(state.prefs.fontScale || 1));
     dom.themeIcon.textContent = state.prefs.theme === 'light' ? '🌙' : '☀️';
 
@@ -256,6 +325,14 @@
     const isCloud = Storage.isCloudEnabled();
     dom.accountLabel.textContent = user.displayName;
     dom.backendStatusDot.classList.toggle('cloud', isCloud && user.isCloud);
+
+    if (isCloud) {
+      dom.historyStorageHint.textContent = user.isCloud
+        ? '已連線至 Supabase 雲端資料庫，練習紀錄會自動跨裝置同步。'
+        : '已連線至 Supabase；登入帳號後即可啟用個人紀錄雲端同步。';
+      dom.leaderboardSourceHint.textContent = '顯示來自 Supabase PostgreSQL 資料庫的全站即時排行榜（速度榜需準確率 ≥ 80%）。';
+      dom.classroomModeTip.innerHTML = '☁️ <strong>已連線 Supabase 雲端收卷</strong>：輸入老師發佈的 6 位數代碼與姓名，完成後成績將即時安全送達教師後台。';
+    }
   }
 
   // ======================== 開考前輸入法暖身檢測 ========================
@@ -393,6 +470,11 @@
   }
 
   function renderPassagePicker() {
+    if (state.activeAssignment) {
+      dom.togglePickerBtn.classList.add('hidden');
+      dom.passagePickerPanel.classList.add('hidden');
+      return;
+    }
     const items = getSelectablePassages();
     const hasPicker = items.length > 1;
     dom.togglePickerBtn.classList.toggle('hidden', !hasPicker);
@@ -739,13 +821,15 @@
     const metrics = computeMetrics();
     const finalDuration = Math.max(1, Math.round(metrics.elapsedSec));
     const mainSpeed = isChineseLang(state.lang) ? metrics.cpm : metrics.wpm;
-    const gradeObj = Engine.calculateGrade(state.lang, mainSpeed, metrics.accuracy);
+    const preset = state.activeAssignment ? state.activeAssignment.assignment.grade_preset : 'standard';
+    let gradeObj = Engine.calculateGrade(state.lang, mainSpeed, metrics.accuracy, preset);
     const antiReport = state.antiCheat.getReport();
     const user = Storage.getUser();
+    const displayName = state.activeAssignment ? state.activeAssignment.studentName : user.displayName;
     const createdAt = new Date().toISOString();
 
     const verifyCode = Engine.generateVerifyCode({
-      displayName: user.displayName,
+      displayName,
       language: state.lang,
       mainSpeed,
       accuracy: metrics.accuracy.toFixed(1),
@@ -757,7 +841,34 @@
       state.speedSamples.push({ sec: finalDuration, speed: mainSpeed });
     }
 
-    if (metrics.evaluated >= 3) {
+    let submissionNotice = '';
+    if (state.activeAssignment) {
+      const asgn = state.activeAssignment.assignment;
+      const subRes = await Storage.submitAssignmentAttempt({
+        code: asgn.code,
+        studentName: state.activeAssignment.studentName,
+        studentNo: state.activeAssignment.studentNo,
+        wpm: metrics.wpm,
+        cpm: metrics.cpm,
+        accuracy: Number(metrics.accuracy.toFixed(1)),
+        correctChars: metrics.correct,
+        errorChars: metrics.wrong,
+        missingChars: metrics.missing,
+        durationSeconds: finalDuration,
+        antiCheatPassed: antiReport.passed,
+        verifyCode,
+      });
+      if (subRes && subRes.ok) {
+        state.activeAssignment.attemptsUsed = subRes.attempt_number;
+        updateActiveAssignmentBanner();
+        if (subRes.grade) {
+          gradeObj = Object.assign({}, gradeObj, { grade: subRes.grade });
+        }
+        submissionNotice = `✅ 已成功繳交作業！（第 ${subRes.attempt_number} / ${asgn.max_attempts} 次）`;
+      } else {
+        submissionNotice = `⚠️ 繳交未成功：${(subRes && subRes.error) || '請稍後再試'}`;
+      }
+    } else if (metrics.evaluated >= 3) {
       await Storage.saveRecord({
         language: state.lang,
         category: state.category,
@@ -778,10 +889,17 @@
     }
 
     // 填入結算彈窗
-    dom.resultBadge.textContent = `${Texts.getLanguageLabel(state.lang)} · ${Texts.getCategoryLabel(state.lang, state.category)}`;
+    dom.resultBadge.textContent = state.activeAssignment
+      ? `課堂測評 · 代碼 ${state.activeAssignment.assignment.code}`
+      : `${Texts.getLanguageLabel(state.lang)} · ${Texts.getCategoryLabel(state.lang, state.category)}`;
     dom.resultGradeMedal.textContent = gradeObj.grade;
     dom.resultGradeMedal.className = 'grade-medal ' + gradeObj.tone;
-    dom.resultGradeNote.textContent = gradeObj.note;
+    dom.resultGradeNote.textContent = submissionNotice
+      ? `${submissionNotice}　${gradeObj.note}`
+      : gradeObj.note;
+
+    dom.resultNextBtn.classList.toggle('hidden', Boolean(state.activeAssignment));
+    dom.certNameInput.value = displayName === '訪客（本機）' ? '' : displayName;
 
     dom.resultMainLabel.textContent = isChineseLang(state.lang) ? '每分鐘字數 (CPM)' : '每分鐘單字 (WPM)';
     dom.resultMainSpeed.textContent = String(mainSpeed);
@@ -810,13 +928,12 @@
     dom.resultAntiCheat.classList.toggle('warn', !antiReport.passed);
 
     // 成績單預填姓名
-    dom.certNameInput.value = user.displayName === '訪客（本機）' ? '' : user.displayName;
     state.lastCertPayload = {
       verifyCode,
       dateLabel: formatDateShort(createdAt),
       grade: gradeObj.grade,
       gradeTone: gradeObj.tone,
-      displayName: user.displayName,
+      displayName,
       passageTitle: state.passage ? state.passage.title : '練習文章',
       langLabel: Texts.getLanguageLabel(state.lang),
       modeLabel: state.mode === 'time' ? `${state.duration}秒計時` : '整篇完成',
@@ -926,6 +1043,8 @@
     if (!dom.resultModal.classList.contains('hidden')) return;
     if (!dom.customTextModal.classList.contains('hidden')) return;
     if (!dom.authModal.classList.contains('hidden')) return;
+    if (!dom.createAssignmentModal.classList.contains('hidden')) return;
+    if (!dom.assignmentDetailModal.classList.contains('hidden')) return;
 
     dom.imeInput.focus({ preventScroll: true });
     dom.typingCard.classList.add('focused');
@@ -990,7 +1109,7 @@
 
     if (e.key === 'Tab') {
       e.preventDefault();
-      loadPassage(true);
+      if (!state.activeAssignment) loadPassage(true);
       return;
     }
 
@@ -1111,6 +1230,253 @@
       .join('');
   }
 
+  // ======================== 第二階段：課堂測評與教師後台 ========================
+  function updateActiveAssignmentBanner() {
+    if (!state.activeAssignment) {
+      dom.activeAssignmentBanner.classList.add('hidden');
+      dom.practiceControlBar.classList.remove('hidden');
+      dom.customTextBtn.classList.remove('hidden');
+      dom.nextPassageBtn.classList.remove('hidden');
+      return;
+    }
+    const { assignment, studentName, studentNo, attemptsUsed } = state.activeAssignment;
+    dom.activeAssignmentBanner.classList.remove('hidden');
+    dom.practiceControlBar.classList.add('hidden');
+    dom.passagePickerPanel.classList.add('hidden');
+    dom.togglePickerBtn.classList.add('hidden');
+    dom.customTextBtn.classList.add('hidden');
+    dom.nextPassageBtn.classList.add('hidden');
+
+    const nextAttempt = Math.min(assignment.max_attempts, attemptsUsed + 1);
+    const noText = studentNo ? `（${studentNo}）` : '';
+    dom.bannerCodeTag.textContent = `代碼 ${assignment.code}`;
+    dom.bannerAssignmentTitle.textContent = `${assignment.title} · ${assignment.class_name}`;
+    dom.bannerStudentMeta.textContent = `學生：${studentName}${noText} · 已提交 ${attemptsUsed} / ${assignment.max_attempts} 次（本輪第 ${nextAttempt} 次）`;
+  }
+
+  function enterAssignmentMode(assignment, studentName, studentNo, attemptsUsed) {
+    state.activeAssignment = { assignment, studentName, studentNo, attemptsUsed };
+    state.lang = assignment.language;
+    state.mode = assignment.mode;
+    state.duration = assignment.duration_seconds || 60;
+    state.passage = {
+      id: 'asgn-' + assignment.id,
+      title: assignment.title,
+      content: assignment.content,
+    };
+    state.targetText = assignment.content;
+    state.warmupPassed[state.lang] = false;
+
+    updateActiveAssignmentBanner();
+    applyPrefs();
+    switchView('practice');
+    resetSessionState();
+  }
+
+  function exitAssignmentMode() {
+    state.activeAssignment = null;
+    updateActiveAssignmentBanner();
+    renderCategories();
+    loadPassage(false);
+  }
+
+  function populateTemplatePicker() {
+    const lang = dom.asgnLangSelect.value;
+    const select = dom.asgnTemplatePicker;
+    select.innerHTML = '<option value="">✨ 快速套用內建詩詞 / 範文...</option>';
+
+    const cats = Texts.getCategories(lang);
+    cats.forEach((cat) => {
+      const items = Texts.getPassagesByCategory(lang, cat.id);
+      if (items.length > 0) {
+        items.forEach((item) => {
+          const opt = document.createElement('option');
+          opt.value = JSON.stringify({ title: item.title, content: item.content });
+          opt.textContent = `[${cat.label}] ${item.title} (${item.content.length}字)`;
+          select.appendChild(opt);
+        });
+      } else {
+        const sample = Texts.getPassage(lang, cat.id, null);
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify({ title: sample.title, content: sample.content });
+        opt.textContent = `[${cat.label}] 隨機產生一份題目`;
+        select.appendChild(opt);
+      }
+    });
+  }
+
+  function getGradePresetLabel(preset) {
+    if (preset === 'friendly') return '初學友善';
+    if (preset === 'pro') return '進階挑戰';
+    return '標準';
+  }
+
+  async function renderTeacherView() {
+    const isCloud = Storage.isCloudEnabled();
+    const user = Storage.getUser();
+
+    dom.tStatStorageMode.textContent = isCloud ? (user.isCloud ? 'Supabase 雲端' : '待登入') : '本機預覽';
+    dom.teacherBackendHint.textContent = isCloud
+      ? '已連結 Supabase 雲端資料庫：學生透過公網輸入 6 位數代碼交卷後會即時顯示於下方。'
+      : '目前為本機預覽模式（已內建示範代碼 123456）；在 js/config.js 填入 Supabase 金鑰後即刻升級為公網跨裝置收卷。';
+
+    const needLogin = isCloud && !user.isCloud;
+    dom.teacherLoginNotice.classList.toggle('hidden', !needLogin);
+    dom.openCreateAssignmentBtn.disabled = needLogin;
+
+    if (needLogin) {
+      dom.tStatAssignments.textContent = '0';
+      dom.tStatActive.textContent = '0';
+      dom.tStatSubmissions.textContent = '0';
+      dom.teacherAssignmentList.innerHTML = '';
+      dom.teacherEmptyState.classList.add('hidden');
+      return;
+    }
+
+    try {
+      const list = await Storage.listTeacherAssignments();
+      state.teacherAssignmentsCache = list;
+
+      const activeCount = list.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
+      const totalSubs = list.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0);
+
+      dom.tStatAssignments.textContent = String(list.length);
+      dom.tStatActive.textContent = String(activeCount);
+      dom.tStatSubmissions.textContent = String(totalSubs);
+
+      if (list.length === 0) {
+        dom.teacherAssignmentList.innerHTML = '';
+        dom.teacherEmptyState.classList.remove('hidden');
+        return;
+      }
+
+      dom.teacherEmptyState.classList.add('hidden');
+      dom.teacherAssignmentList.innerHTML = list
+        .map((a) => {
+          const isExpired = a.expires_at && Date.now() > new Date(a.expires_at).getTime();
+          const statusTag = !a.is_active
+            ? '<span class="grade-chip muted">已暫停</span>'
+            : isExpired
+              ? '<span class="grade-chip danger">已過期</span>'
+              : '<span class="grade-chip green">開放中</span>';
+          const unit = a.language === 'en' ? 'WPM' : '字/分';
+          const modeLabel = a.mode === 'time' ? `限時 ${a.duration_seconds}秒` : '整篇完成';
+          const expLabel = a.expires_at ? `截止 ${formatDateShort(a.expires_at)}` : '永久有效';
+          const leaveCount = (a.leaves || []).length;
+
+          return `
+            <article class="asgn-card" data-asgn-id="${escapeHtml(a.id)}">
+              <div class="asgn-card-top">
+                <div>
+                  <div class="asgn-title-row">
+                    <span class="asgn-code-pill">代碼 ${escapeHtml(a.code)}</span>
+                    ${statusTag}
+                    <span class="pill-tag">${escapeHtml(a.class_name)}</span>
+                    <h3 class="asgn-title">${escapeHtml(a.title)}</h3>
+                  </div>
+                  <div class="asgn-meta">
+                    <span>${escapeHtml(Texts.getLanguageLabel(a.language))} · ${escapeHtml(modeLabel)} · ${a.content.length} 字</span>
+                    <span>最多 ${a.max_attempts} 次（取最高分）</span>
+                    <span>標準：${escapeHtml(getGradePresetLabel(a.grade_preset))}</span>
+                    <span>${escapeHtml(expLabel)}</span>
+                    ${leaveCount > 0 ? `<span>請假補測：${leaveCount} 人</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="asgn-stats-row">
+                <div class="asgn-kpis">
+                  <span>已繳交人數：<strong>${a.uniqueStudents} 人</strong>（共 ${a.submissions.length} 筆）</span>
+                  <span>平均速度：<strong>${a.avgSpeed} ${unit}</strong></span>
+                  <span>平均準確率：<strong>${a.avgAcc}%</strong></span>
+                </div>
+                <div class="asgn-actions">
+                  <button type="button" class="ghost-btn accent-ghost" data-act="detail" data-id="${escapeHtml(a.id)}">📊 成績 / 請假</button>
+                  <button type="button" class="ghost-btn" data-act="link" data-code="${escapeHtml(a.code)}">🔗 複製連結</button>
+                  <button type="button" class="ghost-btn" data-act="csv" data-id="${escapeHtml(a.id)}">⬇ Excel</button>
+                  <button type="button" class="ghost-btn" data-act="toggle" data-id="${escapeHtml(a.id)}">${a.is_active ? '暫停' : '重開'}</button>
+                  <button type="button" class="ghost-btn danger-ghost" data-act="delete" data-id="${escapeHtml(a.id)}">刪除</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    } catch (err) {
+      dom.teacherAssignmentList.innerHTML = `<div class="info-banner">載入失敗：${escapeHtml(err.message || '請確認 Supabase schema.sql 已執行')}</div>`;
+    }
+  }
+
+  function buildStudentShareLink(code) {
+    const base = window.location.href.split('?')[0].split('#')[0];
+    return `${base}?code=${encodeURIComponent(code)}`;
+  }
+
+  async function copyTextFeedback(btn, text, doneLabel) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    const orig = btn.textContent;
+    btn.textContent = doneLabel || '✓ 已複製';
+    window.setTimeout(() => { btn.textContent = orig; }, 1600);
+  }
+
+  function openAssignmentDetail(asgnId) {
+    const asgn = state.teacherAssignmentsCache.find((a) => String(a.id) === String(asgnId));
+    if (!asgn) return;
+    state.detailAssignmentId = asgn.id;
+
+    dom.detailAsgnBadge.textContent = `${asgn.class_name} · ${Texts.getLanguageLabel(asgn.language)} · 最多 ${asgn.max_attempts} 次`;
+    dom.detailAsgnTitle.textContent = asgn.title;
+    dom.detailBigCode.textContent = asgn.code;
+
+    const subs = asgn.submissions || [];
+    const unit = asgn.language === 'en' ? 'WPM' : '字/分';
+    dom.detailSubCount.textContent = String(subs.length);
+    dom.detailSubmissionsEmpty.classList.toggle('hidden', subs.length > 0);
+
+    dom.detailSubmissionsBody.innerHTML = subs
+      .map((s) => {
+        const tone = s.grade === 'S' ? 'gold' : s.grade === 'A' ? 'green' : s.grade === 'B' ? 'blue' : s.grade === '待加強' ? 'danger' : 'muted';
+        const speed = asgn.language === 'en' ? s.wpm : s.cpm;
+        const cheatBadge = s.anti_cheat_passed ? '<span style="color:var(--correct)">✓ 正常</span>' : '<span style="color:var(--error)">⚠️ 曾攔截</span>';
+        return `
+          <tr>
+            <td class="mono">${escapeHtml(s.student_no || '-')}</td>
+            <td><strong>${escapeHtml(s.student_name)}</strong></td>
+            <td class="mono">第 ${s.attempt_number} 次</td>
+            <td><span class="grade-chip ${tone}">${escapeHtml(s.grade)}</span></td>
+            <td class="mono">${speed} ${unit}</td>
+            <td class="mono">${Number(s.accuracy).toFixed(1)}%</td>
+            <td>${cheatBadge}</td>
+            <td>${escapeHtml(formatDateShort(s.created_at))}</td>
+            <td><button type="button" class="ghost-btn danger-ghost tiny-btn" data-del-sub="${escapeHtml(s.id)}">刪除重測</button></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const leaves = asgn.leaves || [];
+    if (leaves.length === 0) {
+      dom.detailLeavesList.textContent = '目前沒有登記請假補測名單。';
+    } else {
+      dom.detailLeavesList.innerHTML = leaves
+        .map((l) => {
+          const reason = l.reason ? `（${escapeHtml(l.reason)}）` : '';
+          return `<span class="leave-chip">${escapeHtml(l.student_name)}${reason}<button type="button" title="移除" data-del-leave="${escapeHtml(l.id)}">×</button></span>`;
+        })
+        .join('');
+    }
+
+    dom.assignmentDetailModal.classList.remove('hidden');
+  }
+
   function switchView(viewName) {
     state.view = viewName;
     dom.navTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.view === viewName));
@@ -1118,7 +1484,11 @@
 
     if (viewName === 'history') renderHistoryView();
     else if (viewName === 'leaderboard') renderLeaderboardView();
-    else showWarmupIfNeeded();
+    else if (viewName === 'teacher') renderTeacherView();
+    else if (viewName === 'classroom') {
+      dom.joinClassroomMessage.classList.add('hidden');
+      window.setTimeout(() => dom.joinCodeInput.focus(), 40);
+    } else showWarmupIfNeeded();
   }
 
   // ======================== 事件綁定 ========================
@@ -1226,6 +1596,11 @@
   dom.closeResultModal.addEventListener('click', closeResultModal);
   dom.resultRetryBtn.addEventListener('click', () => {
     closeResultModal();
+    if (state.activeAssignment && state.activeAssignment.attemptsUsed >= state.activeAssignment.assignment.max_attempts) {
+      alert('你已達到本次課堂測評的最大作答次數上限！');
+      exitAssignmentMode();
+      return;
+    }
     resetSessionState();
   });
   dom.resultNextBtn.addEventListener('click', () => {
@@ -1347,6 +1722,7 @@
         await Storage.signIn(dom.authEmailInput.value.trim(), dom.authPasswordInput.value);
         updateAccountUI();
         closeAuthModal();
+        if (state.view === 'teacher') renderTeacherView();
       }
     } catch (err) {
       dom.authMessage.textContent = '操作失敗：' + (err.message || '請檢查帳密設定');
@@ -1357,6 +1733,192 @@
     await Storage.signOut();
     updateAccountUI();
     closeAuthModal();
+    if (state.view === 'teacher') renderTeacherView();
+  });
+
+  // 課堂代碼事件（學生領題）
+  dom.exitAssignmentBtn.addEventListener('click', () => {
+    if (confirm('確定要離開目前的課堂測評模式回到自由練習嗎？')) {
+      exitAssignmentMode();
+    }
+  });
+
+  dom.joinClassroomForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = dom.joinCodeInput.value.trim();
+    const name = dom.joinStudentNameInput.value.trim();
+    const no = dom.joinStudentNoInput.value.trim();
+
+    dom.joinClassroomMessage.classList.remove('hidden');
+    dom.joinClassroomMessage.textContent = '正在查詢課堂任務...';
+    dom.joinClassroomBtn.disabled = true;
+
+    const res = await Storage.lookupAssignmentByCode(code, name);
+    dom.joinClassroomBtn.disabled = false;
+
+    if (!res || !res.ok) {
+      dom.joinClassroomMessage.textContent = '❌ ' + ((res && res.error) || '無法領取任務');
+      return;
+    }
+
+    if (res.attempts_used >= res.assignment.max_attempts) {
+      dom.joinClassroomMessage.textContent = `你已完成本次測評（${res.attempts_used} / ${res.assignment.max_attempts} 次），已達作答上限。`;
+      return;
+    }
+
+    dom.joinClassroomMessage.classList.add('hidden');
+    enterAssignmentMode(res.assignment, name, no, res.attempts_used);
+  });
+
+  // 教師後台事件
+  dom.teacherRefreshBtn.addEventListener('click', renderTeacherView);
+
+  dom.openCreateAssignmentBtn.addEventListener('click', () => {
+    dom.asgnTitleInput.value = '';
+    dom.asgnContentInput.value = '';
+    dom.createAsgnMessage.classList.add('hidden');
+    dom.asgnDurationField.classList.toggle('hidden', dom.asgnModeSelect.value !== 'time');
+    populateTemplatePicker();
+    dom.createAssignmentModal.classList.remove('hidden');
+    dom.asgnTitleInput.focus();
+  });
+
+  function closeCreateAsgnModal() {
+    dom.createAssignmentModal.classList.add('hidden');
+  }
+  dom.closeCreateAsgnModal.addEventListener('click', closeCreateAsgnModal);
+  dom.cancelCreateAsgnBtn.addEventListener('click', closeCreateAsgnModal);
+
+  dom.asgnLangSelect.addEventListener('change', populateTemplatePicker);
+  dom.asgnModeSelect.addEventListener('change', () => {
+    dom.asgnDurationField.classList.toggle('hidden', dom.asgnModeSelect.value !== 'time');
+  });
+
+  dom.asgnTemplatePicker.addEventListener('change', () => {
+    if (!dom.asgnTemplatePicker.value) return;
+    try {
+      const tpl = JSON.parse(dom.asgnTemplatePicker.value);
+      if (!dom.asgnTitleInput.value.trim()) {
+        dom.asgnTitleInput.value = `${dom.asgnClassInput.value.trim() || ''} ${tpl.title} 測評`.trim();
+      }
+      dom.asgnContentInput.value = tpl.content;
+    } catch {
+      // 忽略
+    }
+  });
+
+  dom.createAssignmentForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const content = dom.asgnContentInput.value.trim();
+    if (content.length < 5) {
+      dom.createAsgnMessage.classList.remove('hidden');
+      dom.createAsgnMessage.textContent = '題目內容至少需要 5 個字。';
+      return;
+    }
+
+    dom.submitCreateAsgnBtn.disabled = true;
+    dom.createAsgnMessage.classList.remove('hidden');
+    dom.createAsgnMessage.textContent = '正在發佈任務...';
+
+    try {
+      const created = await Storage.createAssignment({
+        title: dom.asgnTitleInput.value,
+        className: dom.asgnClassInput.value,
+        language: dom.asgnLangSelect.value,
+        mode: dom.asgnModeSelect.value,
+        durationSeconds: Number(dom.asgnDurationSelect.value),
+        maxAttempts: Number(dom.asgnMaxAttemptsSelect.value),
+        gradePreset: dom.asgnGradePresetSelect.value,
+        validDays: Number(dom.asgnValidDaysSelect.value),
+        content,
+      });
+      closeCreateAsgnModal();
+      await renderTeacherView();
+      openAssignmentDetail(created.id);
+    } catch (err) {
+      dom.createAsgnMessage.textContent = '發佈失敗：' + (err.message || '請稍後再試');
+    } finally {
+      dom.submitCreateAsgnBtn.disabled = false;
+    }
+  });
+
+  dom.teacherAssignmentList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const id = btn.dataset.id;
+
+    if (act === 'detail') {
+      openAssignmentDetail(id);
+    } else if (act === 'link') {
+      copyTextFeedback(btn, buildStudentShareLink(btn.dataset.code), '✓ 已複製連結');
+    } else if (act === 'csv') {
+      const asgn = state.teacherAssignmentsCache.find((a) => String(a.id) === String(id));
+      if (asgn) Storage.exportSubmissionsCsv(asgn);
+    } else if (act === 'toggle') {
+      const asgn = state.teacherAssignmentsCache.find((a) => String(a.id) === String(id));
+      if (asgn) {
+        await Storage.toggleAssignmentActive(id, !asgn.is_active);
+        renderTeacherView();
+      }
+    } else if (act === 'delete') {
+      if (confirm('確定要刪除此測評任務與其所有學生提交紀錄嗎？')) {
+        await Storage.deleteAssignment(id);
+        renderTeacherView();
+      }
+    }
+  });
+
+  // 任務明細與請假管理彈窗事件
+  dom.closeDetailAsgnModal.addEventListener('click', () => {
+    dom.assignmentDetailModal.classList.add('hidden');
+  });
+
+  dom.copyCodeBtn.addEventListener('click', () => {
+    copyTextFeedback(dom.copyCodeBtn, dom.detailBigCode.textContent.trim(), '✓ 已複製代碼');
+  });
+
+  dom.copyShareLinkBtn.addEventListener('click', () => {
+    copyTextFeedback(dom.copyShareLinkBtn, buildStudentShareLink(dom.detailBigCode.textContent.trim()), '✓ 已複製直達連結');
+  });
+
+  dom.exportCsvBtn.addEventListener('click', () => {
+    const asgn = state.teacherAssignmentsCache.find((a) => String(a.id) === String(state.detailAssignmentId));
+    if (asgn) Storage.exportSubmissionsCsv(asgn);
+  });
+
+  dom.detailSubmissionsBody.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-del-sub]');
+    if (!btn) return;
+    if (!confirm('確定刪除此筆成績，讓學生可以重新作答？')) return;
+    await Storage.deleteSubmission(btn.dataset.delSub);
+    await renderTeacherView();
+    openAssignmentDetail(state.detailAssignmentId);
+  });
+
+  dom.addLeaveForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await Storage.addLeaveStudent(
+        state.detailAssignmentId,
+        dom.leaveStudentNameInput.value,
+        dom.leaveReasonInput.value
+      );
+      dom.leaveStudentNameInput.value = '';
+      dom.leaveReasonInput.value = '';
+      await renderTeacherView();
+      openAssignmentDetail(state.detailAssignmentId);
+    } catch (err) {
+      alert(err.message || '新增請假名單失敗');
+    }
+  });
+
+  dom.detailLeavesList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-del-leave]');
+    if (!btn) return;
+    await Storage.removeLeaveStudent(btn.dataset.delLeave);
+    await renderTeacherView();
+    openAssignmentDetail(state.detailAssignmentId);
   });
 
   // 歷史與三維排行榜控制
@@ -1391,6 +1953,13 @@
     updateAccountUI();
     renderCategories();
     loadPassage(false);
+
+    // 若網址帶有 ?code=123456，自動跳轉至學生課堂代碼入口並預填代碼
+    const urlCode = new URLSearchParams(window.location.search).get('code');
+    if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
+      dom.joinCodeInput.value = urlCode.trim();
+      switchView('classroom');
+    }
   }
 
   bootstrap();
