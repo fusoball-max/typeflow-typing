@@ -846,7 +846,15 @@
   }
 
   function appendMoreTextForTimedMode() {
-    if (state.mode !== 'time' || state.category === 'custom') return;
+    // 古詩詞、自訂文章與教師測評皆為獨立完整篇目，絕不自動拼接其他文章
+    if (
+      state.mode !== 'time' ||
+      state.activeAssignment ||
+      state.category === 'custom' ||
+      state.category === 'poems'
+    ) {
+      return;
+    }
     const extra = Texts.getPassage(state.lang, state.category, state.passage ? state.passage.id : null);
     if (!extra || !extra.content) return;
     const sep = state.lang === 'en' ? ' ' : '';
