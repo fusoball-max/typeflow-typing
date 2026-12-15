@@ -2205,9 +2205,109 @@ button, input, textarea, select {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-top: 22px;
-  padding-top: 16px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px dashed var(--border-strong);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.guest-entry-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.guest-entry-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.guest-entry-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.guest-btn-practice {
+  background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+  border-color: #86efac;
+  color: #166534;
+}
+
+.guest-btn-code {
+  background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+  border-color: #7dd3fc;
+  color: #075985;
+}
+
+[data-theme="dark"] .guest-btn-practice {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+
+[data-theme="dark"] .guest-btn-code {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.ge-icon {
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.guest-entry-btn strong {
+  display: block;
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+.guest-entry-btn span {
+  display: block;
+  font-size: 0.71rem;
+  opacity: 0.82;
+  margin-top: 2px;
+}
+
+.role-guest {
+  background: rgba(251, 191, 36, 0.18);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+[data-theme="dark"] .role-guest {
+  color: #fde047;
+}
+
+@media (max-width: 520px) {
+  .guest-entry-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .role-pill,

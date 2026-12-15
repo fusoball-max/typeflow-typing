@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="stylesheet" href="css/style.css?v=20261215d" />
+  <link rel="stylesheet" href="css/style.css?v=20261215e" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -113,7 +113,26 @@
             <button type="submit" class="primary-btn full-btn auth-submit-big" id="gateAuthSubmitBtn">開始打字之旅 →</button>
           </form>
 
-          <p class="gate-closed-note">帳號由學校管理員統一建立與發放，忘記密碼或需開通帳號請聯繫老師。</p>
+          <div class="auth-divider"><span>或免登入直接開始</span></div>
+
+          <div class="guest-entry-row">
+            <button type="button" class="guest-entry-btn guest-btn-practice" id="guestPracticeBtn">
+              <span class="ge-icon">🚀</span>
+              <div>
+                <strong>訪客自由練習</strong>
+                <span>中英文與 24 首古詩隨開即練</span>
+              </div>
+            </button>
+            <button type="button" class="guest-entry-btn guest-btn-code" id="guestClassroomBtn">
+              <span class="ge-icon">📝</span>
+              <div>
+                <strong>課堂代碼交作業</strong>
+                <span>輸代碼、班級與座號即可交卷</span>
+              </div>
+            </button>
+          </div>
+
+          <p class="gate-closed-note">老師、管理員與已配發帳號同學請由上方登入。</p>
 
           <div class="auth-role-footer">
             <span class="role-pill role-student">🎒 學生</span>
@@ -478,9 +497,9 @@
       <section id="view-classroom" class="view">
         <div class="classroom-wrap">
           <div class="classroom-card">
-            <span class="modal-badge">免註冊 · 快速繳交作業</span>
+            <span class="modal-badge">免登入亦可提交 · 自動同步教師報表</span>
             <h1 class="section-title">輸入 6 位數課堂代碼</h1>
-            <p class="section-desc">輸入老師提供的 6 位數字課堂代碼與你的姓名，完成測評後成績將自動送交給老師。</p>
+            <p class="section-desc">輸入老師提供的 6 位數代碼、你的班級與座號（學號），完成打字測評後成績將自動送交給老師統計。</p>
 
             <form id="joinClassroomForm" class="modal-form classroom-form">
               <div class="form-field">
@@ -497,13 +516,17 @@
               </div>
               <div class="form-row-2">
                 <div class="form-field">
-                  <label for="joinStudentNameInput">學生姓名</label>
-                  <input type="text" id="joinStudentNameInput" maxlength="24" placeholder="請輸入真實姓名" required />
+                  <label for="joinClassInput">班級</label>
+                  <input type="text" id="joinClassInput" maxlength="20" placeholder="例如：P1A" required />
                 </div>
                 <div class="form-field">
-                  <label for="joinStudentNoInput">座號 / 學號（選填）</label>
-                  <input type="text" id="joinStudentNoInput" maxlength="16" placeholder="例如：08" />
+                  <label for="joinStudentNoInput">座號 / 學號</label>
+                  <input type="text" id="joinStudentNoInput" maxlength="16" placeholder="例如：01" required />
                 </div>
+              </div>
+              <div class="form-field">
+                <label for="joinStudentNameInput">姓名（選填，已建帳班級會依班級座號自動對應）</label>
+                <input type="text" id="joinStudentNameInput" maxlength="24" placeholder="例如：任同學（留空將自動對應）" />
               </div>
               <p class="form-message hidden" id="joinClassroomMessage"></p>
               <button type="submit" class="primary-btn full-btn" id="joinClassroomBtn">領取題目並開始測評 →</button>
@@ -1067,12 +1090,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215d"></script>
-  <script src="js/ime-data.js?v=20261215d"></script>
-  <script src="js/texts.js?v=20261215d"></script>
-  <script src="js/engine.js?v=20261215d"></script>
-  <script src="js/storage.js?v=20261215d"></script>
-  <script src="js/keyboard.js?v=20261215d"></script>
-  <script src="js/app.js?v=20261215d"></script>
+  <script src="js/config.js?v=20261215e"></script>
+  <script src="js/ime-data.js?v=20261215e"></script>
+  <script src="js/texts.js?v=20261215e"></script>
+  <script src="js/engine.js?v=20261215e"></script>
+  <script src="js/storage.js?v=20261215e"></script>
+  <script src="js/keyboard.js?v=20261215e"></script>
+  <script src="js/app.js?v=20261215e"></script>
 </body>
 </html>

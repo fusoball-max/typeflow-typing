@@ -67,6 +67,8 @@
     gatePasswordInput: document.getElementById('gatePasswordInput'),
     gateAuthMessage: document.getElementById('gateAuthMessage'),
     gateAuthSubmitBtn: document.getElementById('gateAuthSubmitBtn'),
+    guestPracticeBtn: document.getElementById('guestPracticeBtn'),
+    guestClassroomBtn: document.getElementById('guestClassroomBtn'),
     gateOfflineDemoBox: document.getElementById('gateOfflineDemoBox'),
 
     appShell: document.getElementById('appShell'),
@@ -219,6 +221,7 @@
     // Classroom Code (Student)
     joinClassroomForm: document.getElementById('joinClassroomForm'),
     joinCodeInput: document.getElementById('joinCodeInput'),
+    joinClassInput: document.getElementById('joinClassInput'),
     joinStudentNameInput: document.getElementById('joinStudentNameInput'),
     joinStudentNoInput: document.getElementById('joinStudentNoInput'),
     joinClassroomMessage: document.getElementById('joinClassroomMessage'),
@@ -388,6 +391,7 @@
   function getRoleEmoji(role) {
     if (role === 'admin') return '👑';
     if (role === 'teacher') return '👩‍🏫';
+    if (role === 'guest') return '👋';
     return '🎒';
   }
 
@@ -396,7 +400,8 @@
     const isCloud = Storage.isCloudEnabled();
     if (!user) return;
 
-    dom.accountLabel.textContent = user.displayName;
+    const isGuestUser = user.role === 'guest';
+    dom.accountLabel.textContent = isGuestUser ? '登入帳號' : user.displayName;
     dom.backendStatusDot.classList.toggle('cloud', isCloud && user.isCloud);
 
     const roleLabel = Storage.getRoleLabel(user.role);
@@ -407,12 +412,11 @@
     dom.navTeacherTab.classList.toggle('hidden', user.role !== 'teacher' && user.role !== 'admin');
     dom.navAdminTab.classList.toggle('hidden', user.role !== 'admin');
 
-    // 自動帶入學生課堂作答姓名與座號
-    if (dom.joinStudentNameInput && !dom.joinStudentNameInput.value) {
-      dom.joinStudentNameInput.value = user.displayName || '';
-    }
-    if (dom.joinStudentNoInput && !dom.joinStudentNoInput.value && user.studentNo) {
-      dom.joinStudentNoInput.value = user.studentNo;
+    // 已登入學生自動帶入班級、座號與姓名
+    if (!isGuestUser) {
+      if (dom.joinClassInput && user.className) dom.joinClassInput.value = user.className;
+      if (dom.joinStudentNoInput && user.studentNo) dom.joinStudentNoInput.value = user.studentNo;
+      if (dom.joinStudentNameInput && user.displayName) dom.joinStudentNameInput.value = user.displayName;
     }
   }
 
@@ -434,7 +438,7 @@
     dom.gateAuthMessage.classList.add('hidden');
   }
 
-  function enterAuthenticatedApp() {
+  function enterAuthenticatedApp(preferredView) {
     const user = Storage.getUser();
     if (!user) {
       showAuthGate();
@@ -449,13 +453,12 @@
     renderCategories();
     loadPassage(false);
 
-    // 決定登入後的初始畫面：若有 ?code=123456 優先進課堂代碼，否則依角色進入主工作區
     const urlCode = new URLSearchParams(window.location.search).get('code');
     if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
       dom.joinCodeInput.value = urlCode.trim();
-      dom.joinStudentNameInput.value = user.displayName || '';
-      dom.joinStudentNoInput.value = user.studentNo || '';
       switchView('classroom');
+    } else if (preferredView) {
+      switchView(preferredView);
     } else if (user.role === 'admin') {
       switchView('admin');
     } else if (user.role === 'teacher') {
@@ -976,6 +979,7 @@
       const asgn = state.activeAssignment.assignment;
       const subRes = await Storage.submitAssignmentAttempt({
         code: asgn.code,
+        className: state.activeAssignment.className || asgn.class_name,
         studentName: state.activeAssignment.studentName,
         studentNo: state.activeAssignment.studentNo,
         wpm: metrics.wpm,
@@ -1385,8 +1389,8 @@
     dom.bannerStudentMeta.textContent = `學生：${studentName}${noText} · 已提交 ${attemptsUsed} / ${assignment.max_attempts} 次（本輪第 ${nextAttempt} 次）`;
   }
 
-  function enterAssignmentMode(assignment, studentName, studentNo, attemptsUsed) {
-    state.activeAssignment = { assignment, studentName, studentNo, attemptsUsed };
+  function enterAssignmentMode(assignment, studentName, studentNo, className, attemptsUsed) {
+    state.activeAssignment = { assignment, studentName, studentNo, className, attemptsUsed };
     state.lang = assignment.language;
     state.mode = assignment.mode;
     state.duration = assignment.duration_seconds || 60;
@@ -1811,8 +1815,11 @@
     else if (viewName === 'admin') renderAdminView();
     else if (viewName === 'classroom') {
       dom.joinClassroomMessage.classList.add('hidden');
-      dom.joinStudentNameInput.value = user.displayName || '';
-      if (user.studentNo) dom.joinStudentNoInput.value = user.studentNo;
+      if (user.role !== 'guest') {
+        if (user.className) dom.joinClassInput.value = user.className;
+        if (user.studentNo) dom.joinStudentNoInput.value = user.studentNo;
+        if (user.displayName) dom.joinStudentNameInput.value = user.displayName;
+      }
       window.setTimeout(() => dom.joinCodeInput.focus(), 40);
     } else showWarmupIfNeeded();
   }
@@ -2007,6 +2014,16 @@
     }
   });
 
+  dom.guestPracticeBtn.addEventListener('click', () => {
+    Storage.enterGuestMode();
+    enterAuthenticatedApp('practice');
+  });
+
+  dom.guestClassroomBtn.addEventListener('click', () => {
+    Storage.enterGuestMode();
+    enterAuthenticatedApp('classroom');
+  });
+
   dom.gateOfflineDemoBox.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-demo-role]');
     if (!btn) return;
@@ -2022,6 +2039,14 @@
   function openAuthModal() {
     const user = Storage.getUser();
     if (!user) return;
+    // 訪客點右上角「登入帳號」直接回到登入首頁
+    if (user.role === 'guest') {
+      Storage.signOut();
+      state.activeAssignment = null;
+      updateActiveAssignmentBanner();
+      showAuthGate();
+      return;
+    }
     dom.profileRoleBadge.textContent = `目前角色：${getRoleEmoji(user.role)} ${Storage.getRoleLabel(user.role)}`;
     dom.loggedInEmail.textContent = user.email || user.displayName;
     dom.profileDisplayNameInput.value = user.displayName || '';
@@ -2319,14 +2344,21 @@
   dom.joinClassroomForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = dom.joinCodeInput.value.trim();
-    const name = dom.joinStudentNameInput.value.trim();
+    const cls = dom.joinClassInput.value.trim().toUpperCase();
     const no = dom.joinStudentNoInput.value.trim();
+    const name = dom.joinStudentNameInput.value.trim();
+
+    if (!cls || !no) {
+      dom.joinClassroomMessage.classList.remove('hidden');
+      dom.joinClassroomMessage.textContent = '請填寫班級與座號／學號。';
+      return;
+    }
 
     dom.joinClassroomMessage.classList.remove('hidden');
     dom.joinClassroomMessage.textContent = '正在查詢課堂任務...';
     dom.joinClassroomBtn.disabled = true;
 
-    const res = await Storage.lookupAssignmentByCode(code, name);
+    const res = await Storage.lookupAssignmentByCode(code, name, cls, no);
     dom.joinClassroomBtn.disabled = false;
 
     if (!res || !res.ok) {
@@ -2339,8 +2371,9 @@
       return;
     }
 
+    const finalDisplayName = res.resolved_name || name || `${cls} ${no}號`;
     dom.joinClassroomMessage.classList.add('hidden');
-    enterAssignmentMode(res.assignment, name, no, res.attempts_used);
+    enterAssignmentMode(res.assignment, finalDisplayName, no, cls, res.attempts_used);
   });
 
   // 教師後台事件
@@ -2595,6 +2628,14 @@
   async function bootstrap() {
     applyPrefs();
     await Storage.init();
+
+    // 若網址帶有 ?code=123456 且尚未登入，直接以訪客進入課堂代碼頁，免登入也能快速交作業
+    const urlCode = new URLSearchParams(window.location.search).get('code');
+    if (!Storage.isLoggedIn() && urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
+      Storage.enterGuestMode();
+      enterAuthenticatedApp('classroom');
+      return;
+    }
 
     if (Storage.isLoggedIn()) {
       enterAuthenticatedApp();

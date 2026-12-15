@@ -19,6 +19,7 @@
     admin: '管理員',
     teacher: '老師',
     student: '學生',
+    guest: '訪客',
   };
 
   const INTERNAL_ACCOUNT_DOMAIN = '@typeflow.local';
@@ -243,6 +244,8 @@
           const { data } = await supabaseClient.auth.getUser();
           if (data && data.user) {
             await hydrateCloudProfile(data.user);
+          } else if (sessionStorage.getItem('typeflow_guest_mode') === '1') {
+            enterGuestMode();
           }
         }
       } catch (err) {
@@ -287,12 +290,32 @@
     return Boolean(currentUser);
   }
 
+  function isGuest() {
+    return Boolean(currentUser && currentUser.role === 'guest');
+  }
+
   function getUser() {
     return currentUser;
   }
 
   function getRoleLabel(role) {
     return ROLE_LABELS[role] || '學生';
+  }
+
+  function enterGuestMode() {
+    sessionStorage.setItem('typeflow_guest_mode', '1');
+    currentUser = {
+      id: 'guest',
+      email: '',
+      displayName: '訪客同學',
+      role: 'guest',
+      className: '',
+      managedClasses: [],
+      studentNo: '',
+      isActive: true,
+      isCloud: false,
+    };
+    return currentUser;
   }
 
   function demoLogin(role) {
@@ -352,6 +375,7 @@
     if (supabaseClient) {
       await supabaseClient.auth.signOut();
     }
+    sessionStorage.removeItem('typeflow_guest_mode');
     localStorage.removeItem(LS_KEYS.LOCAL_SESSION);
     currentUser = null;
   }
@@ -961,18 +985,23 @@
     writeJson(LS_KEYS.LEAVES, readJson(LS_KEYS.LEAVES, []).filter((l) => String(l.id) !== String(leaveId)));
   }
 
-  async function lookupAssignmentByCode(code, studentName) {
-    if (!currentUser) return { ok: false, error: '請先登入帳號' };
+  async function lookupAssignmentByCode(code, studentName, className, studentNo) {
     const cleanCode = String(code || '').trim();
-    const cleanName = String(studentName || currentUser.displayName || '').trim();
+    const cleanClass = String(className || (currentUser && currentUser.className) || '').trim().toUpperCase();
+    const cleanNo = String(studentNo || (currentUser && currentUser.studentNo) || '').trim();
+    const cleanName = String(studentName || (currentUser && currentUser.role !== 'guest' ? currentUser.displayName : '') || '').trim();
+
     if (!/^[0-9]{6}$/.test(cleanCode)) {
       return { ok: false, error: '請輸入 6 位數字課堂代碼' };
     }
 
-    if (supabaseClient && currentUser.isCloud) {
+    // 無論是否登入，皆可透過安全 RPC 驗證代碼＋班級＋學號
+    if (supabaseClient) {
       const { data, error } = await supabaseClient.rpc('get_assignment_by_code', {
         p_code: cleanCode,
         p_student_name: cleanName || null,
+        p_class_name: cleanClass || null,
+        p_student_no: cleanNo || null,
       });
       if (error) return { ok: false, error: error.message || '查詢課堂代碼失敗' };
       return data;
@@ -981,12 +1010,17 @@
     const assignments = readJson(LS_KEYS.ASSIGNMENTS, []);
     const found = assignments.find((a) => a.code === cleanCode);
     if (!found || !found.is_active) {
-      return { ok: false, error: '找不到此課堂代碼或任務已關閉（示範代碼：123456）' };
+      return { ok: false, error: '找不到此課堂代碼或任務已關閉' };
+    }
+    if (cleanClass && String(found.class_name || '').toUpperCase() !== cleanClass) {
+      return { ok: false, error: `此代碼為「${found.class_name}」專屬任務，請確認班級是否正確` };
     }
 
+    const resolvedName = cleanName || (cleanNo ? `${found.class_name} ${cleanNo}號` : '訪客同學');
     const leaves = readJson(LS_KEYS.LEAVES, []);
     const makeupAllowed = leaves.some(
-      (l) => String(l.assignment_id) === String(found.id) && l.student_name.toLowerCase() === cleanName.toLowerCase()
+      (l) => String(l.assignment_id) === String(found.id) &&
+        (l.student_name.toLowerCase() === resolvedName.toLowerCase() || (cleanNo && l.student_name.toLowerCase() === cleanNo.toLowerCase()))
     );
     const expired = found.expires_at && Date.now() > new Date(found.expires_at).getTime();
     if (expired && !makeupAllowed) {
@@ -996,18 +1030,19 @@
     const subs = readJson(LS_KEYS.SUBMISSIONS, []);
     const attemptsUsed = subs.filter(
       (s) => String(s.assignment_id) === String(found.id) &&
-        (s.student_user_id === currentUser.id || s.student_name.toLowerCase() === cleanName.toLowerCase())
+        ((currentUser && currentUser.role !== 'guest' && s.student_user_id === currentUser.id) ||
+          (cleanNo && s.student_no === cleanNo) ||
+          s.student_name.toLowerCase() === resolvedName.toLowerCase())
     ).length;
 
-    return { ok: true, assignment: found, attempts_used: attemptsUsed, makeup_allowed: makeupAllowed };
+    return { ok: true, assignment: found, resolved_name: resolvedName, attempts_used: attemptsUsed, makeup_allowed: makeupAllowed };
   }
 
   async function submitAssignmentAttempt(payload) {
-    if (!currentUser) return { ok: false, error: '請先登入帳號' };
-    if (supabaseClient && currentUser.isCloud) {
+    if (supabaseClient) {
       const { data, error } = await supabaseClient.rpc('submit_assignment_attempt', {
         p_code: payload.code,
-        p_student_name: payload.studentName,
+        p_student_name: payload.studentName || '',
         p_student_no: payload.studentNo || '',
         p_wpm: payload.wpm,
         p_cpm: payload.cpm,
@@ -1018,12 +1053,13 @@
         p_duration_seconds: payload.durationSeconds,
         p_anti_cheat_passed: payload.antiCheatPassed,
         p_verify_code: payload.verifyCode,
+        p_class_name: payload.className || null,
       });
       if (error) return { ok: false, error: error.message || '提交失敗' };
       return data;
     }
 
-    const lookup = await lookupAssignmentByCode(payload.code, payload.studentName);
+    const lookup = await lookupAssignmentByCode(payload.code, payload.studentName, payload.className, payload.studentNo);
     if (!lookup.ok) return lookup;
     const asgn = lookup.assignment;
     if (lookup.attempts_used >= asgn.max_attempts) {
@@ -1033,11 +1069,12 @@
     const mainSpeed = asgn.language === 'en' ? payload.wpm : payload.cpm;
     const g = window.TypeFlowEngine.calculateGrade(asgn.language, mainSpeed, payload.accuracy, asgn.grade_preset);
     const subs = readJson(LS_KEYS.SUBMISSIONS, []);
+    const finalName = (payload.studentName || lookup.resolved_name || '訪客同學').trim();
     const row = {
       id: 'local-sub-' + Date.now(),
       assignment_id: asgn.id,
-      student_user_id: currentUser.id,
-      student_name: payload.studentName.trim(),
+      student_user_id: currentUser && currentUser.role !== 'guest' ? currentUser.id : null,
+      student_name: finalName,
       student_no: (payload.studentNo || '').trim(),
       attempt_number: lookup.attempts_used + 1,
       wpm: payload.wpm,
@@ -1054,7 +1091,7 @@
     };
     subs.unshift(row);
     writeJson(LS_KEYS.SUBMISSIONS, subs);
-    return { ok: true, submission_id: row.id, attempt_number: row.attempt_number, grade: g.grade };
+    return { ok: true, submission_id: row.id, attempt_number: row.attempt_number, grade: g.grade, resolved_name: finalName };
   }
 
   /**
@@ -1207,8 +1244,10 @@
     isCloudEnabled,
     getCloudInitError,
     isLoggedIn,
+    isGuest,
     getUser,
     getRoleLabel,
+    enterGuestMode,
     demoLogin,
     signIn,
     signUp,
