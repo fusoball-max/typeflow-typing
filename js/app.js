@@ -616,17 +616,22 @@
 
   function createCharSpan(ch) {
     const span = document.createElement('span');
-    span.className = 'char' + (ch === ' ' ? ' space-char' : '');
+    const isPunct = isChineseLang(state.lang) && /[，。、！？；：「」『』（）《》—…·,\.!?;:]/.test(ch);
+    span.className = 'char' + (ch === ' ' ? ' space-char' : '') + (isPunct ? ' punct-char' : '');
 
     // 中文模式下依目前有效設定（自由練習看個人偏好，測評模式強制依老師設定）加上 Ruby 拼音上標
     const assist = getEffectiveAssistMode();
     if (isChineseLang(state.lang) && assist === 'pinyin' && /[\u4e00-\u9fff]/.test(ch)) {
       const guide = ImeData.getCharGuide(ch, assist, state.lang);
       if (guide && guide.ruby) {
+        span.classList.add('has-ruby');
         const ruby = document.createElement('ruby');
-        ruby.appendChild(document.createTextNode(ch));
+        const base = document.createElement('span');
+        base.className = 'ruby-base';
+        base.textContent = ch;
         const rt = document.createElement('rt');
         rt.textContent = guide.ruby;
+        ruby.appendChild(base);
         ruby.appendChild(rt);
         span.appendChild(ruby);
         return span;
@@ -675,6 +680,12 @@
   }
 
   function renderTargetSpans() {
+    const isZh = isChineseLang(state.lang);
+    const hasPinyin = isZh && getEffectiveAssistMode() === 'pinyin';
+    dom.textDisplay.classList.toggle('lang-en', !isZh);
+    dom.textDisplay.classList.toggle('lang-zh', isZh);
+    dom.textDisplay.classList.toggle('has-pinyin', hasPinyin);
+
     state.charSpans = [];
     dom.textDisplay.innerHTML = '';
     appendTextToDisplay(state.targetText);
@@ -939,7 +950,8 @@
       const realTopInDisplay = (spanRect.top - displayRect.top) + prevShift;
       const realLeftInDisplay = spanRect.left - displayRect.left;
 
-      const scrollShift = Math.max(0, Math.round(realTopInDisplay - 68));
+      const targetTopOffset = dom.textDisplay.classList.contains('has-pinyin') ? 82 : 68;
+      const scrollShift = Math.max(0, Math.round(realTopInDisplay - targetTopOffset));
       dom.textDisplay.style.transform = `translateY(-${scrollShift}px)`;
 
       const relLeft = Math.max(20, Math.min(dom.textViewport.offsetLeft + realLeftInDisplay, dom.typingStage.clientWidth - 120));

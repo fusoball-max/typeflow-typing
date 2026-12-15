@@ -731,13 +731,13 @@ button, input, textarea, select {
 .guide-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
-  border-radius: 7px;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 8px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -745,7 +745,7 @@ button, input, textarea, select {
 .guide-chip small {
   font-family: var(--font-sans);
   color: var(--accent);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
 }
 
 .guide-instruction {
@@ -756,10 +756,10 @@ button, input, textarea, select {
 /* ======================== Typing Stage ======================== */
 .typing-stage {
   position: relative;
-  padding: 26px 28px 28px;
+  padding: 24px 28px 28px;
   cursor: text;
   outline: none;
-  min-height: 235px;
+  min-height: 260px;
 }
 
 .ime-input {
@@ -792,7 +792,7 @@ button, input, textarea, select {
 
 .text-viewport {
   position: relative;
-  max-height: 224px;
+  max-height: 276px;
   overflow: hidden;
 }
 
@@ -803,6 +803,44 @@ button, input, textarea, select {
   word-break: break-word;
   user-select: none;
   transition: transform 0.18s ease-out;
+}
+
+/* 中文模式：字距更寬敞清爽 */
+.text-display.lang-zh {
+  font-size: calc(1.65rem * var(--typing-font-scale));
+  line-height: 2.25;
+  letter-spacing: 0.08em;
+}
+
+.text-display.lang-zh .char {
+  margin: 2px 4px;
+  padding: 2px 5px;
+  border-radius: 8px;
+}
+
+/* 中文＋拼音模式：放大拼音並拉開中文字與拼音間距，避免重疊擁擠 */
+.text-display.lang-zh.has-pinyin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  row-gap: 18px;
+  column-gap: 12px;
+  padding-top: 6px;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.text-display.lang-zh.has-pinyin .char {
+  margin: 0;
+  padding: 4px 7px 5px;
+  min-width: 2.15em;
+  text-align: center;
+  border-radius: 10px;
+}
+
+.text-display.lang-zh.has-pinyin .char.punct-char {
+  min-width: 1em;
+  padding: 4px 3px 5px;
 }
 
 /* 英文模式：每個單字包成 inline-block 確保絕不腰斬換行 */
@@ -829,20 +867,34 @@ button, input, textarea, select {
   transition: color 0.08s ease, background-color 0.08s ease;
 }
 
-/* Ruby 拼音／字根標註 */
+/* Ruby 拼音標註（使用 flex 垂直排布，確保拼音清晰大字且絕不與鄰字黏在一起） */
 .char ruby {
-  ruby-position: over;
-  ruby-align: center;
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+
+.char .ruby-base {
+  display: block;
+  line-height: 1.15;
 }
 
 .char rt {
+  display: block;
   font-family: var(--font-sans);
-  font-size: 0.45em;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0;
-  line-height: 1.1;
+  font-size: 0.64em;
+  font-weight: 700;
+  color: #475569;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
   user-select: none;
+}
+
+[data-theme="dark"] .char rt {
+  color: #cbd5e1;
 }
 
 .char.current rt {
