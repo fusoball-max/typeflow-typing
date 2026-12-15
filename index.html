@@ -87,10 +87,10 @@
         <div id="gateCloudAuthBox">
           <form id="gateAuthForm" class="modal-form auth-clean-form">
             <div class="form-field">
-              <label for="gateEmailInput">電子信箱</label>
+              <label for="gateEmailInput">帳號</label>
               <div class="input-with-icon">
-                <span class="field-icon" aria-hidden="true">✉️</span>
-                <input type="email" id="gateEmailInput" placeholder="請輸入學校發放的電子信箱" autocomplete="email" required />
+                <span class="field-icon" aria-hidden="true">👤</span>
+                <input type="text" id="gateEmailInput" placeholder="請輸入帳號（如 p3a01）或信箱" autocomplete="username" required />
               </div>
             </div>
             <div class="form-field">
@@ -560,7 +560,7 @@
           <div class="section-actions">
             <button type="button" class="primary-btn" id="openSingleCreateUserBtn">+ 單筆建立帳號</button>
             <button type="button" class="ghost-btn accent-ghost" id="openBulkCreateUserBtn">📥 批量匯入帳號</button>
-            <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、信箱或班級..." />
+            <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、帳號或班級..." />
             <select id="adminRoleFilter" class="select-input" aria-label="篩選角色">
               <option value="all">全部角色</option>
               <option value="admin">👑 管理員</option>
@@ -594,7 +594,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>姓名 / 信箱</th>
+                <th>姓名 / 帳號</th>
                 <th>角色權限</th>
                 <th>班級</th>
                 <th>座號</th>
@@ -742,8 +742,8 @@
         </div>
         <div class="form-row-2">
           <div class="form-field">
-            <label for="newUserEmailInput">電子信箱（登入帳號）</label>
-            <input type="email" id="newUserEmailInput" placeholder="例如：p3a01@school.edu" required />
+            <label for="newUserEmailInput">登入帳號（英數字，免填 @）</label>
+            <input type="text" id="newUserEmailInput" placeholder="例如：p3a01 或 teacher01" required />
           </div>
           <div class="form-field">
             <div class="label-with-action">
@@ -799,11 +799,11 @@
         </div>
 
         <div class="form-field">
-          <label for="bulkUsersTextarea">批量名單（每行一人，可直接從 Excel 複製貼上；格式：<code>信箱, 姓名, 角色, 班級, 座號, 密碼</code>）</label>
+          <label for="bulkUsersTextarea">批量名單（每行一人，可直接從 Excel 複製貼上；格式：<code>帳號, 姓名, 角色, 班級, 座號, 密碼</code>）</label>
           <textarea
             id="bulkUsersTextarea"
             rows="7"
-            placeholder="p3a01@school.edu, 王小明, 學生, P3A, 01, 123456&#10;p3a02@school.edu, 李美美, 學生, P3A, 02, 123456&#10;teacher01@school.edu, 張老師, 老師, P3A, , teacher123"
+            placeholder="p3a01, 王小明, 學生, P3A, 01, 123456&#10;p3a02, 李美美, 學生, P3A, 02, 123456&#10;teacher01, 張老師, 老師, P3A, , teacher123"
           ></textarea>
         </div>
 

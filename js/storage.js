@@ -21,6 +21,22 @@
     student: '學生',
   };
 
+  const INTERNAL_ACCOUNT_DOMAIN = '@typeflow.local';
+
+  function accountToAuthEmail(rawAccount) {
+    const cleaned = String(rawAccount || '').trim().toLowerCase();
+    if (!cleaned) return '';
+    return cleaned.includes('@') ? cleaned : cleaned + INTERNAL_ACCOUNT_DOMAIN;
+  }
+
+  function formatAccountDisplay(rawEmail) {
+    const str = String(rawEmail || '').trim();
+    if (str.toLowerCase().endsWith(INTERNAL_ACCOUNT_DOMAIN)) {
+      return str.slice(0, -INTERNAL_ACCOUNT_DOMAIN.length);
+    }
+    return str;
+  }
+
   const DEMO_LEADERBOARD = {
     'zh-TW': [
       { displayName: '晨風鍵客 (示範)', wpm: 72, cpm: 72, accuracy: 98.6, grade: 'S', gradeTone: 'gold', sessions: 18, createdAt: '2026-12-10T09:15:00Z' },
@@ -184,11 +200,11 @@
 
     currentUser = {
       id: authUser.id,
-      email: (profile && profile.email) || authUser.email || '',
+      email: formatAccountDisplay((profile && profile.email) || authUser.email || ''),
       displayName:
         (profile && profile.display_name) ||
         (authUser.user_metadata && authUser.user_metadata.display_name) ||
-        (authUser.email ? authUser.email.split('@')[0] : '使用者'),
+        formatAccountDisplay(authUser.email || '使用者').split('@')[0],
       role: (profile && profile.role) || 'student',
       className: (profile && profile.class_name) || '',
       studentNo: (profile && profile.student_no) || '',
@@ -280,9 +296,11 @@
     return currentUser;
   }
 
-  async function signIn(email, password) {
-    if (!supabaseClient) throw new Error('尚未連結 Supabase 雲端資料庫');
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  async function signIn(account, password) {
+    if (!supabaseClient) throw new Error('尚未連線至伺服器');
+    const authEmail = accountToAuthEmail(account);
+    if (!authEmail) throw new Error('請輸入帳號');
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: authEmail, password });
     if (error) throw error;
     return hydrateCloudProfile(data.user);
   }
@@ -365,7 +383,7 @@
         .select('id, email, display_name, role, class_name, student_no, is_active, created_at')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return data || [];
+      return (data || []).map((u) => Object.assign({}, u, { email: formatAccountDisplay(u.email) }));
     }
 
     return readJson(LS_KEYS.LOCAL_USERS, []);
@@ -460,29 +478,30 @@
     const validRoles = ['admin', 'teacher', 'student'];
 
     usersList.forEach((item) => {
-      const email = String(item.email || '').trim().toLowerCase();
+      const rawAccount = String(item.email || '').trim().toLowerCase();
+      const account = formatAccountDisplay(rawAccount);
       const password = String(item.password || '').trim();
-      const displayName = String(item.displayName || '').trim() || email.split('@')[0];
+      const displayName = String(item.displayName || '').trim() || account.split('@')[0];
       const role = validRoles.includes(item.role) ? item.role : 'student';
       const className = String(item.className || '').trim();
       const studentNo = String(item.studentNo || '').trim();
 
-      if (!email || !email.includes('@')) {
-        failed.push({ email: email || '(空白)', displayName, error: '電子信箱格式不正確' });
+      if (!account || (!account.includes('@') && !/^[a-z0-9._-]{2,32}$/.test(account))) {
+        failed.push({ email: account || '(空白)', displayName, error: '帳號僅限 2~32 碼英數字或標準信箱' });
         return;
       }
       if (password.length < 6) {
-        failed.push({ email, displayName, error: '密碼至少需要 6 碼' });
+        failed.push({ email: account, displayName, error: '密碼至少需要 6 碼' });
         return;
       }
-      if (existing.some((u) => (u.email || '').toLowerCase() === email)) {
-        failed.push({ email, displayName, error: '此電子信箱已存在' });
+      if (existing.some((u) => formatAccountDisplay(u.email || '').toLowerCase() === account)) {
+        failed.push({ email: account, displayName, error: '此帳號已存在' });
         return;
       }
 
       const row = {
         id: 'local-u-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6),
-        email,
+        email: account,
         display_name: displayName,
         role,
         class_name: className,
@@ -491,7 +510,7 @@
         created_at: new Date().toISOString(),
       };
       existing.unshift(row);
-      created.push({ id: row.id, email, displayName, role, className, studentNo });
+      created.push({ id: row.id, email: account, displayName, role, className, studentNo });
     });
 
     writeJson(LS_KEYS.LOCAL_USERS, existing);
@@ -500,10 +519,10 @@
 
   function downloadUserImportTemplateCsv() {
     const rows = [
-      ['電子信箱', '姓名', '角色(學生/老師/管理員)', '班級', '座號', '初始密碼(選填)'],
-      ['student01@school.edu', '王小明', '學生', 'P3A', '01', '123456'],
-      ['student02@school.edu', '李美美', '學生', 'P3A', '02', '123456'],
-      ['teacher01@school.edu', '張老師', '老師', 'P3A', '', 'teacher123'],
+      ['帳號', '姓名', '角色(學生/老師/管理員)', '班級', '座號', '初始密碼(選填)'],
+      ['p3a01', '王小明', '學生', 'P3A', '01', '123456'],
+      ['p3a02', '李美美', '學生', 'P3A', '02', '123456'],
+      ['teacher01', '張老師', '老師', 'P3A', '', 'teacher123'],
     ];
     const csv = rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\r\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });

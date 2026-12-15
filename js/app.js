@@ -1997,7 +1997,7 @@
     lines.forEach((line, idx) => {
       const cols = splitCsvOrTabLine(line);
       // 自動跳過標題列
-      if (idx === 0 && (cols[0].includes('信箱') || cols[0].toLowerCase() === 'email' || (cols[1] && cols[1].includes('姓名')))) {
+      if (idx === 0 && (cols[0].includes('帳號') || cols[0].includes('账号') || cols[0].includes('信箱') || cols[0].toLowerCase() === 'email' || cols[0].toLowerCase() === 'account' || (cols[1] && cols[1].includes('姓名')))) {
         return;
       }
       const email = (cols[0] || '').trim();
