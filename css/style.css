@@ -1924,6 +1924,42 @@ button, input, textarea, select {
   font-size: 0.76rem;
 }
 
+/* ======================== 啟動載入過場 ======================== */
+.boot-splash {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.boot-splash-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.boot-spinner {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ff7a29, #fbbf24);
+  color: #ffffff;
+  font-size: 1.7rem;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 24px rgba(255, 122, 41, 0.28);
+  animation: bootPulse 1s ease-in-out infinite;
+}
+
+@keyframes bootPulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.08) rotate(12deg); }
+}
+
 /* ======================== 首頁強制登入美化（左右分欄＋漂浮彩繪鍵帽） ======================== */
 .auth-gate {
   position: relative;

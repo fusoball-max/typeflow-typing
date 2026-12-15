@@ -53,6 +53,7 @@
 
   // ======================== DOM 參照 ========================
   const dom = {
+    bootSplash: document.getElementById('bootSplash'),
     authGateScreen: document.getElementById('authGateScreen'),
     gateHeadingTitle: document.getElementById('gateHeadingTitle'),
     gateHeadingSub: document.getElementById('gateHeadingSub'),
@@ -403,6 +404,7 @@
 
   function showAuthGate() {
     stopTimer();
+    if (dom.bootSplash) dom.bootSplash.classList.add('hidden');
     dom.appShell.classList.add('hidden');
     dom.authGateScreen.classList.remove('hidden');
 
@@ -425,6 +427,7 @@
       return;
     }
 
+    if (dom.bootSplash) dom.bootSplash.classList.add('hidden');
     dom.authGateScreen.classList.add('hidden');
     dom.appShell.classList.remove('hidden');
 

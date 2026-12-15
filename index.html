@@ -5,11 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261215c" />
 </head>
 <body>
+  <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
+  <div class="boot-splash" id="bootSplash" aria-live="polite">
+    <div class="boot-splash-box">
+      <div class="boot-spinner" aria-hidden="true">★</div>
+      <p>正在進入字流打字小教室...</p>
+    </div>
+  </div>
+
   <!-- ======================== 首頁強制登入畫面 ======================== -->
-  <div class="auth-gate" id="authGateScreen">
+  <div class="auth-gate hidden" id="authGateScreen">
     <!-- 活潑漂浮裝飾鍵帽（純裝飾） -->
     <div class="auth-bg-decor" aria-hidden="true">
       <span class="float-key fk-1">A</span>
@@ -1018,12 +1026,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js"></script>
-  <script src="js/ime-data.js"></script>
-  <script src="js/texts.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/keyboard.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/config.js?v=20261215c"></script>
+  <script src="js/ime-data.js?v=20261215c"></script>
+  <script src="js/texts.js?v=20261215c"></script>
+  <script src="js/engine.js?v=20261215c"></script>
+  <script src="js/storage.js?v=20261215c"></script>
+  <script src="js/keyboard.js?v=20261215c"></script>
+  <script src="js/app.js?v=20261215c"></script>
 </body>
 </html>
