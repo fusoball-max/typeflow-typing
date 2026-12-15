@@ -172,7 +172,8 @@
       .maybeSingle();
 
     if (error) {
-      console.warn('[TypeFlow] 讀取 profiles 失敗：', error.message);
+      console.error('[TypeFlow] 讀取 profiles 失敗：', error.message, error);
+      throw new Error('讀取帳號角色失敗：' + error.message);
     }
 
     if (profile && profile.is_active === false) {
@@ -402,6 +403,116 @@
       }
     });
     writeJson(LS_KEYS.LOCAL_USERS, users);
+  }
+
+  /**
+   * 管理員專屬：單筆或批量建立老師／學生／管理員帳號
+   * 雲端模式透過 Edge Function (admin-create-users) 安全執行，不會影響目前管理員登入狀態
+   */
+  async function adminCreateUsers(usersList) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('僅管理員可建立帳號');
+    }
+    if (!Array.isArray(usersList) || usersList.length === 0) {
+      throw new Error('請至少填寫一筆帳號資料');
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const accessToken = sessionData && sessionData.session && sessionData.session.access_token;
+      if (!accessToken) {
+        throw new Error('登入憑證已過期，請重新登入管理員帳號');
+      }
+
+      const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
+      const baseUrl = normalizeSupabaseUrl(cfg && cfg.url);
+      const publishableKey = String((cfg && cfg.anonKey) || '').trim();
+
+      let resp;
+      try {
+        resp = await fetch(`${baseUrl}/functions/v1/admin-create-users`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: publishableKey,
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ users: usersList }),
+        });
+      } catch {
+        throw new Error('無法連線至管理員建帳服務，請確認已部署 Edge Function (admin-create-users)');
+      }
+
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data || !data.ok) {
+        if (resp.status === 404) {
+          throw new Error('尚未部署雲端建帳函式（請先於後台建立 Edge Function：admin-create-users）');
+        }
+        throw new Error((data && (data.error || data.message)) || `建立失敗（HTTP ${resp.status}）`);
+      }
+      return data;
+    }
+
+    // 單機模式模擬建立
+    const existing = readJson(LS_KEYS.LOCAL_USERS, []);
+    const created = [];
+    const failed = [];
+    const validRoles = ['admin', 'teacher', 'student'];
+
+    usersList.forEach((item) => {
+      const email = String(item.email || '').trim().toLowerCase();
+      const password = String(item.password || '').trim();
+      const displayName = String(item.displayName || '').trim() || email.split('@')[0];
+      const role = validRoles.includes(item.role) ? item.role : 'student';
+      const className = String(item.className || '').trim();
+      const studentNo = String(item.studentNo || '').trim();
+
+      if (!email || !email.includes('@')) {
+        failed.push({ email: email || '(空白)', displayName, error: '電子信箱格式不正確' });
+        return;
+      }
+      if (password.length < 6) {
+        failed.push({ email, displayName, error: '密碼至少需要 6 碼' });
+        return;
+      }
+      if (existing.some((u) => (u.email || '').toLowerCase() === email)) {
+        failed.push({ email, displayName, error: '此電子信箱已存在' });
+        return;
+      }
+
+      const row = {
+        id: 'local-u-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6),
+        email,
+        display_name: displayName,
+        role,
+        class_name: className,
+        student_no: studentNo,
+        is_active: true,
+        created_at: new Date().toISOString(),
+      };
+      existing.unshift(row);
+      created.push({ id: row.id, email, displayName, role, className, studentNo });
+    });
+
+    writeJson(LS_KEYS.LOCAL_USERS, existing);
+    return { ok: true, createdCount: created.length, failedCount: failed.length, created, failed };
+  }
+
+  function downloadUserImportTemplateCsv() {
+    const rows = [
+      ['電子信箱', '姓名', '角色(學生/老師/管理員)', '班級', '座號', '初始密碼(選填)'],
+      ['student01@school.edu', '王小明', '學生', 'P3A', '01', '123456'],
+      ['student02@school.edu', '李美美', '學生', 'P3A', '02', '123456'],
+      ['teacher01@school.edu', '張老師', '老師', 'P3A', '', 'teacher123'],
+    ];
+    const csv = rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'TypeFlow_批量建立帳號範本.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
   // ======================== 自由練習紀錄與三維排行榜 ========================
@@ -964,6 +1075,8 @@
     updateOwnProfile,
     listAllProfiles,
     adminUpdateUser,
+    adminCreateUsers,
+    downloadUserImportTemplateCsv,
     saveRecord,
     getHistory,
     clearLocalHistory,

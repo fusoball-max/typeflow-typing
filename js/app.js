@@ -48,7 +48,6 @@
     teacherAssignmentsCache: [],
     adminUsersCache: [],
     detailAssignmentId: null,
-    gateMode: 'signin', // 'signin' | 'signup'
     prefs: Storage.getPrefs(),
   };
 
@@ -59,14 +58,9 @@
     gateHeadingSub: document.getElementById('gateHeadingSub'),
     gateCloudError: document.getElementById('gateCloudError'),
     gateCloudAuthBox: document.getElementById('gateCloudAuthBox'),
-    gateAuthTabs: document.getElementById('gateAuthTabs'),
     gateAuthForm: document.getElementById('gateAuthForm'),
     gateEmailInput: document.getElementById('gateEmailInput'),
     gatePasswordInput: document.getElementById('gatePasswordInput'),
-    gateSignupFields: document.getElementById('gateSignupFields'),
-    gateDisplayNameInput: document.getElementById('gateDisplayNameInput'),
-    gateClassInput: document.getElementById('gateClassInput'),
-    gateStudentNoInput: document.getElementById('gateStudentNoInput'),
     gateAuthMessage: document.getElementById('gateAuthMessage'),
     gateAuthSubmitBtn: document.getElementById('gateAuthSubmitBtn'),
     gateOfflineDemoBox: document.getElementById('gateOfflineDemoBox'),
@@ -276,6 +270,8 @@
     detailLeavesList: document.getElementById('detailLeavesList'),
 
     // Admin Console
+    openSingleCreateUserBtn: document.getElementById('openSingleCreateUserBtn'),
+    openBulkCreateUserBtn: document.getElementById('openBulkCreateUserBtn'),
     adminSearchInput: document.getElementById('adminSearchInput'),
     adminRoleFilter: document.getElementById('adminRoleFilter'),
     adminRefreshBtn: document.getElementById('adminRefreshBtn'),
@@ -285,6 +281,32 @@
     aStatStudents: document.getElementById('aStatStudents'),
     adminUsersTableBody: document.getElementById('adminUsersTableBody'),
     adminUsersEmpty: document.getElementById('adminUsersEmpty'),
+
+    // Admin Create Users Modal (Single / Bulk)
+    adminCreateUserModal: document.getElementById('adminCreateUserModal'),
+    closeAdminCreateUserModal: document.getElementById('closeAdminCreateUserModal'),
+    adminCreateTabs: document.getElementById('adminCreateTabs'),
+    adminSingleUserForm: document.getElementById('adminSingleUserForm'),
+    newUserRoleSelect: document.getElementById('newUserRoleSelect'),
+    newUserNameInput: document.getElementById('newUserNameInput'),
+    newUserEmailInput: document.getElementById('newUserEmailInput'),
+    newUserPasswordInput: document.getElementById('newUserPasswordInput'),
+    genRandomPwdBtn: document.getElementById('genRandomPwdBtn'),
+    newUserClassInput: document.getElementById('newUserClassInput'),
+    newUserNoInput: document.getElementById('newUserNoInput'),
+    cancelSingleUserBtn: document.getElementById('cancelSingleUserBtn'),
+    submitSingleUserBtn: document.getElementById('submitSingleUserBtn'),
+    adminBulkUserForm: document.getElementById('adminBulkUserForm'),
+    bulkDefaultRoleSelect: document.getElementById('bulkDefaultRoleSelect'),
+    bulkDefaultClassInput: document.getElementById('bulkDefaultClassInput'),
+    bulkDefaultPwdInput: document.getElementById('bulkDefaultPwdInput'),
+    downloadUserCsvTplBtn: document.getElementById('downloadUserCsvTplBtn'),
+    bulkCsvFileInput: document.getElementById('bulkCsvFileInput'),
+    bulkPreviewCount: document.getElementById('bulkPreviewCount'),
+    bulkUsersTextarea: document.getElementById('bulkUsersTextarea'),
+    cancelBulkUserBtn: document.getElementById('cancelBulkUserBtn'),
+    submitBulkUserBtn: document.getElementById('submitBulkUserBtn'),
+    adminCreateResultBox: document.getElementById('adminCreateResultBox'),
   };
 
   // ======================== 工具函式 ========================
@@ -1136,6 +1158,7 @@
     if (!dom.authModal.classList.contains('hidden')) return;
     if (!dom.createAssignmentModal.classList.contains('hidden')) return;
     if (!dom.assignmentDetailModal.classList.contains('hidden')) return;
+    if (!dom.adminCreateUserModal.classList.contains('hidden')) return;
 
     dom.imeInput.focus({ preventScroll: true });
     dom.typingCard.classList.add('focused');
@@ -1827,48 +1850,18 @@
     loadPassage(false, saved);
   });
 
-  // ======================== 首頁強制登入閘門事件 ========================
-  dom.gateAuthTabs.addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn) return;
-    state.gateMode = btn.dataset.gateMode;
-    const isSignup = state.gateMode === 'signup';
-    dom.gateAuthTabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
-    dom.gateSignupFields.classList.toggle('hidden', !isSignup);
-    dom.gateDisplayNameInput.required = isSignup;
-    dom.gateHeadingTitle.textContent = isSignup ? '加入打字小教室！' : '歡迎回來！';
-    dom.gateHeadingSub.textContent = isSignup ? '填寫基本資料，立即建立你的專屬練習帳號' : '請輸入你的校園帳號與密碼';
-    dom.gateAuthSubmitBtn.textContent = isSignup ? '建立我的帳號 →' : '開始打字之旅 →';
-    dom.gateAuthMessage.classList.add('hidden');
-  });
-
+  // ======================== 首頁強制登入事件（僅保留登入，不開放自行註冊） ========================
   dom.gateAuthForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     dom.gateAuthMessage.classList.remove('hidden');
-    dom.gateAuthMessage.textContent = state.gateMode === 'signup' ? '正在建立帳號...' : '正在驗證登入...';
+    dom.gateAuthMessage.textContent = '正在驗證登入...';
     dom.gateAuthSubmitBtn.disabled = true;
 
     try {
       const email = dom.gateEmailInput.value.trim();
       const password = dom.gatePasswordInput.value;
-
-      if (state.gateMode === 'signup') {
-        const res = await Storage.signUp(
-          email,
-          password,
-          dom.gateDisplayNameInput.value,
-          dom.gateClassInput.value,
-          dom.gateStudentNoInput.value
-        );
-        if (res.signedIn) {
-          enterAuthenticatedApp();
-        } else {
-          dom.gateAuthMessage.textContent = '✅ 註冊成功！請到信箱點擊驗證連結後，再切回「帳號登入」進入平臺。';
-        }
-      } else {
-        await Storage.signIn(email, password);
-        enterAuthenticatedApp();
-      }
+      await Storage.signIn(email, password);
+      enterAuthenticatedApp();
     } catch (err) {
       dom.gateAuthMessage.textContent = '❌ ' + (err.message || '帳號或密碼錯誤，請再試一次');
     } finally {
@@ -1932,6 +1925,206 @@
     state.activeAssignment = null;
     updateActiveAssignmentBanner();
     showAuthGate();
+  });
+
+  // ======================== 管理員後台：單筆與批量建立帳號 ========================
+  function switchAdminCreateTab(tabName) {
+    dom.adminCreateTabs.querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.createTab === tabName);
+    });
+    dom.adminSingleUserForm.classList.toggle('hidden', tabName !== 'single');
+    dom.adminBulkUserForm.classList.toggle('hidden', tabName !== 'bulk');
+    dom.adminCreateResultBox.classList.add('hidden');
+  }
+
+  function openAdminCreateModal(tabName) {
+    dom.newUserNameInput.value = '';
+    dom.newUserEmailInput.value = '';
+    dom.newUserClassInput.value = '';
+    dom.newUserNoInput.value = '';
+    dom.bulkUsersTextarea.value = '';
+    dom.bulkCsvFileInput.value = '';
+    dom.bulkPreviewCount.textContent = '已偵測 0 筆資料';
+    dom.adminCreateResultBox.classList.add('hidden');
+    switchAdminCreateTab(tabName || 'single');
+    dom.adminCreateUserModal.classList.remove('hidden');
+  }
+
+  function closeAdminCreateModal() {
+    dom.adminCreateUserModal.classList.add('hidden');
+  }
+
+  function normalizeRoleInput(raw, fallback) {
+    const t = String(raw || '').trim().toLowerCase();
+    if (!t) return fallback || 'student';
+    if (t === 'admin' || t.includes('管理')) return 'admin';
+    if (t === 'teacher' || t.includes('老') || t.includes('師') || t.includes('师')) return 'teacher';
+    if (t === 'student' || t.includes('學') || t.includes('学')) return 'student';
+    return fallback || 'student';
+  }
+
+  function splitCsvOrTabLine(line) {
+    if (line.includes('\t')) {
+      return line.split('\t').map((s) => s.trim().replace(/^"|"$/g, ''));
+    }
+    const cols = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if ((ch === ',' || ch === '，') && !inQuotes) {
+        cols.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cols.push(cur.trim());
+    return cols;
+  }
+
+  function parseBulkUsersText() {
+    const raw = dom.bulkUsersTextarea.value || '';
+    const defaultRole = dom.bulkDefaultRoleSelect.value || 'student';
+    const defaultClass = (dom.bulkDefaultClassInput.value || '').trim();
+    const defaultPwd = (dom.bulkDefaultPwdInput.value || '').trim();
+
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const parsed = [];
+
+    lines.forEach((line, idx) => {
+      const cols = splitCsvOrTabLine(line);
+      // 自動跳過標題列
+      if (idx === 0 && (cols[0].includes('信箱') || cols[0].toLowerCase() === 'email' || (cols[1] && cols[1].includes('姓名')))) {
+        return;
+      }
+      const email = (cols[0] || '').trim();
+      if (!email) return;
+      parsed.push({
+        email,
+        displayName: (cols[1] || '').trim() || email.split('@')[0],
+        role: normalizeRoleInput(cols[2], defaultRole),
+        className: (cols[3] || '').trim() || defaultClass,
+        studentNo: (cols[4] || '').trim(),
+        password: (cols[5] || '').trim() || defaultPwd,
+      });
+    });
+
+    return parsed;
+  }
+
+  function renderCreateUsersResult(res) {
+    dom.adminCreateResultBox.classList.remove('hidden');
+    const lines = [`<div class="ok-line">✅ 成功建立 ${res.createdCount} 筆帳號${res.failedCount > 0 ? `，略過／失敗 ${res.failedCount} 筆` : '！'}</div>`];
+    if (res.failed && res.failed.length > 0) {
+      res.failed.forEach((f) => {
+        lines.push(`<div class="err-line">• ${escapeHtml(f.email)}（${escapeHtml(f.displayName || '-')}）：${escapeHtml(f.error)}</div>`);
+      });
+    }
+    dom.adminCreateResultBox.innerHTML = lines.join('');
+  }
+
+  dom.openSingleCreateUserBtn.addEventListener('click', () => openAdminCreateModal('single'));
+  dom.openBulkCreateUserBtn.addEventListener('click', () => openAdminCreateModal('bulk'));
+  dom.closeAdminCreateUserModal.addEventListener('click', closeAdminCreateModal);
+  dom.cancelSingleUserBtn.addEventListener('click', closeAdminCreateModal);
+  dom.cancelBulkUserBtn.addEventListener('click', closeAdminCreateModal);
+
+  dom.adminCreateTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (btn) switchAdminCreateTab(btn.dataset.createTab);
+  });
+
+  dom.genRandomPwdBtn.addEventListener('click', () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let pwd = '';
+    for (let i = 0; i < 8; i++) {
+      pwd += chars[Math.floor(Math.random() * chars.length)];
+    }
+    dom.newUserPasswordInput.value = pwd;
+  });
+
+  dom.downloadUserCsvTplBtn.addEventListener('click', () => {
+    Storage.downloadUserImportTemplateCsv();
+  });
+
+  dom.bulkCsvFileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      dom.bulkUsersTextarea.value = String(reader.result || '').replace(/^\uFEFF/, '').trim();
+      const rows = parseBulkUsersText();
+      dom.bulkPreviewCount.textContent = `已偵測 ${rows.length} 筆資料`;
+    };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  dom.bulkUsersTextarea.addEventListener('input', () => {
+    const rows = parseBulkUsersText();
+    dom.bulkPreviewCount.textContent = `已偵測 ${rows.length} 筆資料`;
+  });
+
+  dom.adminSingleUserForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    dom.submitSingleUserBtn.disabled = true;
+    dom.submitSingleUserBtn.textContent = '建立中...';
+    dom.adminCreateResultBox.classList.add('hidden');
+    try {
+      const res = await Storage.adminCreateUsers([
+        {
+          email: dom.newUserEmailInput.value.trim(),
+          displayName: dom.newUserNameInput.value.trim(),
+          role: dom.newUserRoleSelect.value,
+          className: dom.newUserClassInput.value.trim(),
+          studentNo: dom.newUserNoInput.value.trim(),
+          password: dom.newUserPasswordInput.value.trim(),
+        },
+      ]);
+      renderCreateUsersResult(res);
+      if (res.createdCount > 0) {
+        dom.newUserNameInput.value = '';
+        dom.newUserEmailInput.value = '';
+        dom.newUserNoInput.value = '';
+        await renderAdminView();
+      }
+    } catch (err) {
+      dom.adminCreateResultBox.classList.remove('hidden');
+      dom.adminCreateResultBox.innerHTML = `<div class="err-line">❌ ${escapeHtml(err.message || '建立失敗')}</div>`;
+    } finally {
+      dom.submitSingleUserBtn.disabled = false;
+      dom.submitSingleUserBtn.textContent = '建立此帳號';
+    }
+  });
+
+  dom.adminBulkUserForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const list = parseBulkUsersText();
+    if (list.length === 0) {
+      dom.adminCreateResultBox.classList.remove('hidden');
+      dom.adminCreateResultBox.innerHTML = '<div class="err-line">❌ 請先貼上或匯入至少一筆有效的帳號名單。</div>';
+      return;
+    }
+
+    dom.submitBulkUserBtn.disabled = true;
+    dom.submitBulkUserBtn.textContent = `正在建立 ${list.length} 筆帳號...`;
+    dom.adminCreateResultBox.classList.add('hidden');
+
+    try {
+      const res = await Storage.adminCreateUsers(list);
+      renderCreateUsersResult(res);
+      if (res.createdCount > 0) {
+        await renderAdminView();
+      }
+    } catch (err) {
+      dom.adminCreateResultBox.classList.remove('hidden');
+      dom.adminCreateResultBox.innerHTML = `<div class="err-line">❌ ${escapeHtml(err.message || '批量建立失敗')}</div>`;
+    } finally {
+      dom.submitBulkUserBtn.disabled = false;
+      dom.submitBulkUserBtn.textContent = '開始批量建立';
+    }
   });
 
   // ======================== 管理員後台事件 ========================

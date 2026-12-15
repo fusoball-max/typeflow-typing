@@ -609,3 +609,11 @@ $$;
 
 revoke all on function public.submit_assignment_attempt(text, text, text, integer, integer, numeric, integer, integer, integer, integer, boolean, text) from public;
 grant execute on function public.submit_assignment_attempt(text, text, text, integer, integer, numeric, integer, integer, integer, integer, boolean, text) to authenticated;
+
+-- 顯式開放 Data API 角色存取權限（實際每列資料仍由上方 RLS 嚴格把關）
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- 強制重新載入 PostgREST Schema 快取，讓新增的 role 等欄位立即生效
+notify pgrst, 'reload schema';

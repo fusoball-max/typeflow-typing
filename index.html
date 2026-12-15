@@ -85,51 +85,27 @@
         <div class="auth-gate-status hidden" id="gateCloudError"></div>
 
         <div id="gateCloudAuthBox">
-          <div class="segmented gate-tabs" id="gateAuthTabs">
-            <button type="button" class="seg-btn active" data-gate-mode="signin">帳號登入</button>
-            <button type="button" class="seg-btn" data-gate-mode="signup">新同學註冊</button>
-          </div>
-
           <form id="gateAuthForm" class="modal-form auth-clean-form">
             <div class="form-field">
               <label for="gateEmailInput">電子信箱</label>
               <div class="input-with-icon">
                 <span class="field-icon" aria-hidden="true">✉️</span>
-                <input type="email" id="gateEmailInput" placeholder="請輸入電子信箱" autocomplete="email" required />
+                <input type="email" id="gateEmailInput" placeholder="請輸入學校發放的電子信箱" autocomplete="email" required />
               </div>
             </div>
             <div class="form-field">
               <label for="gatePasswordInput">密碼</label>
               <div class="input-with-icon">
                 <span class="field-icon" aria-hidden="true">🔒</span>
-                <input type="password" id="gatePasswordInput" minlength="6" placeholder="請輸入至少 6 碼密碼" autocomplete="current-password" required />
+                <input type="password" id="gatePasswordInput" minlength="6" placeholder="請輸入密碼" autocomplete="current-password" required />
               </div>
-            </div>
-
-            <div id="gateSignupFields" class="hidden">
-              <div class="form-field">
-                <label for="gateDisplayNameInput">姓名</label>
-                <div class="input-with-icon">
-                  <span class="field-icon" aria-hidden="true">😊</span>
-                  <input type="text" id="gateDisplayNameInput" maxlength="24" placeholder="請輸入你的姓名" />
-                </div>
-              </div>
-              <div class="form-row-2">
-                <div class="form-field">
-                  <label for="gateClassInput">班級（選填）</label>
-                  <input type="text" id="gateClassInput" maxlength="24" placeholder="例如：P3A" />
-                </div>
-                <div class="form-field">
-                  <label for="gateStudentNoInput">座號（選填）</label>
-                  <input type="text" id="gateStudentNoInput" maxlength="16" placeholder="例如：08" />
-                </div>
-              </div>
-              <p class="gate-role-note">新註冊帳號預設為學生身分，老師權限由學校管理員開通。</p>
             </div>
 
             <p class="form-message hidden" id="gateAuthMessage"></p>
             <button type="submit" class="primary-btn full-btn auth-submit-big" id="gateAuthSubmitBtn">開始打字之旅 →</button>
           </form>
+
+          <p class="gate-closed-note">帳號由學校管理員統一建立與發放，忘記密碼或需開通帳號請聯繫老師。</p>
 
           <div class="auth-role-footer">
             <span class="role-pill role-student">🎒 學生</span>
@@ -582,6 +558,8 @@
             <p class="section-desc">管理全校帳號角色（管理員／老師／學生）、班級座號與帳號啟用狀態。</p>
           </div>
           <div class="section-actions">
+            <button type="button" class="primary-btn" id="openSingleCreateUserBtn">+ 單筆建立帳號</button>
+            <button type="button" class="ghost-btn accent-ghost" id="openBulkCreateUserBtn">📥 批量匯入帳號</button>
             <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、信箱或班級..." />
             <select id="adminRoleFilter" class="select-input" aria-label="篩選角色">
               <option value="all">全部角色</option>
@@ -727,6 +705,116 @@
           <button type="submit" class="primary-btn">儲存並開始練習</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ======================== 管理員建立帳號彈窗（單筆 / 批量） ======================== -->
+  <div class="modal-backdrop hidden" id="adminCreateUserModal" role="dialog" aria-modal="true" aria-labelledby="adminCreateUserTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">管理員專屬</span>
+          <h2 id="adminCreateUserTitle">建立老師與學生帳號</h2>
+        </div>
+        <button class="icon-btn" id="closeAdminCreateUserModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="segmented gate-tabs" id="adminCreateTabs">
+        <button type="button" class="seg-btn active" data-create-tab="single">👤 單筆建立</button>
+        <button type="button" class="seg-btn" data-create-tab="bulk">📥 批量匯入（Excel / CSV）</button>
+      </div>
+
+      <!-- 單筆建立表單 -->
+      <form id="adminSingleUserForm" class="modal-form">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="newUserRoleSelect">帳號角色</label>
+            <select id="newUserRoleSelect" class="select-input">
+              <option value="student" selected>🎒 學生</option>
+              <option value="teacher">👩‍🏫 老師</option>
+              <option value="admin">👑 管理員</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="newUserNameInput">真實姓名</label>
+            <input type="text" id="newUserNameInput" maxlength="24" placeholder="例如：王小明" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="newUserEmailInput">電子信箱（登入帳號）</label>
+            <input type="email" id="newUserEmailInput" placeholder="例如：p3a01@school.edu" required />
+          </div>
+          <div class="form-field">
+            <div class="label-with-action">
+              <label for="newUserPasswordInput">初始密碼（至少 6 碼）</label>
+              <button type="button" class="ghost-btn tiny-btn" id="genRandomPwdBtn">🎲 隨機密碼</button>
+            </div>
+            <input type="text" id="newUserPasswordInput" minlength="6" value="123456" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="newUserClassInput">班級（選填）</label>
+            <input type="text" id="newUserClassInput" maxlength="24" placeholder="例如：P3A" />
+          </div>
+          <div class="form-field">
+            <label for="newUserNoInput">座號 / 學號（選填）</label>
+            <input type="text" id="newUserNoInput" maxlength="16" placeholder="例如：01" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelSingleUserBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitSingleUserBtn">建立此帳號</button>
+        </div>
+      </form>
+
+      <!-- 批量建立表單 -->
+      <form id="adminBulkUserForm" class="modal-form hidden">
+        <div class="form-row-3">
+          <div class="form-field">
+            <label for="bulkDefaultRoleSelect">預設角色（未填時套用）</label>
+            <select id="bulkDefaultRoleSelect" class="select-input">
+              <option value="student" selected>🎒 學生</option>
+              <option value="teacher">👩‍🏫 老師</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="bulkDefaultClassInput">預設班級（選填）</label>
+            <input type="text" id="bulkDefaultClassInput" maxlength="24" placeholder="例如：P3A" />
+          </div>
+          <div class="form-field">
+            <label for="bulkDefaultPwdInput">統一初始密碼（選填）</label>
+            <input type="text" id="bulkDefaultPwdInput" minlength="6" value="123456" placeholder="至少 6 碼" />
+          </div>
+        </div>
+
+        <div class="bulk-toolbar">
+          <button type="button" class="ghost-btn" id="downloadUserCsvTplBtn">⬇ 下載 Excel 範本 (.csv)</button>
+          <label class="ghost-btn file-pick-label">
+            📂 匯入 .csv 檔案
+            <input type="file" id="bulkCsvFileInput" accept=".csv,text/csv,text/plain" class="hidden" />
+          </label>
+          <span class="bulk-count-badge" id="bulkPreviewCount">已偵測 0 筆資料</span>
+        </div>
+
+        <div class="form-field">
+          <label for="bulkUsersTextarea">批量名單（每行一人，可直接從 Excel 複製貼上；格式：<code>信箱, 姓名, 角色, 班級, 座號, 密碼</code>）</label>
+          <textarea
+            id="bulkUsersTextarea"
+            rows="7"
+            placeholder="p3a01@school.edu, 王小明, 學生, P3A, 01, 123456&#10;p3a02@school.edu, 李美美, 學生, P3A, 02, 123456&#10;teacher01@school.edu, 張老師, 老師, P3A, , teacher123"
+          ></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelBulkUserBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitBulkUserBtn">開始批量建立</button>
+        </div>
+      </form>
+
+      <!-- 建立結果回報區 -->
+      <div class="bulk-result-box hidden" id="adminCreateResultBox"></div>
     </div>
   </div>
 
