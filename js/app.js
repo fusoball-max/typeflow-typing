@@ -1673,6 +1673,10 @@
     dom.supabaseAuthForm.classList.toggle('hidden', !isCloud || user.isCloud);
     dom.supabaseLoggedInBox.classList.toggle('hidden', !isCloud || !user.isCloud);
     if (!isCloud) {
+      const initErr = Storage.getCloudInitError();
+      if (initErr) {
+        dom.localModeNotice.innerHTML = `<strong>Supabase 連線失敗（目前暫時退回本機模式）</strong><p>原因：${escapeHtml(initErr)}</p>`;
+      }
       dom.localNicknameInput.value = user.displayName === '訪客（本機）' ? '' : user.displayName;
     } else if (user.isCloud) {
       dom.loggedInEmail.textContent = user.email;

@@ -11,7 +11,7 @@
  */
 window.TYPEFLOW_CONFIG = {
   supabase: {
-    url: '',      // 例如: 'https://xxxxxxxxxxxx.supabase.co'
-    anonKey: '',  // 填入 Publishable key 或 anon public key
+    url: 'https://frjazienumnciosgiuwh.supabase.co',
+    anonKey: 'sb_publishable_j1a-ya64r2Jx6Ej3M_x9pQ_Fs1nR_9A',
   },
 };

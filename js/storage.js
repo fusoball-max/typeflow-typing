@@ -122,14 +122,43 @@
     writeJson(LS_KEYS.LEAVES, []);
   }
 
+  function normalizeSupabaseUrl(raw) {
+    return String(raw || '')
+      .trim()
+      .replace(/\/rest\/v1\/?$/i, '')
+      .replace(/\/+$/, '');
+  }
+
+  async function loadSupabaseSdkWithFallback() {
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+      'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js',
+    ];
+    let lastErr = null;
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        await loadScriptOnce(urls[i]);
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          return;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('無法載入 Supabase SDK（請檢查網路連線或瀏覽器是否封鎖 CDN）');
+  }
+
   async function init() {
     seedDemoAssignmentIfEmpty();
     const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
-    if (cfg && cfg.url && cfg.anonKey) {
+    const cleanUrl = normalizeSupabaseUrl(cfg && cfg.url);
+    const cleanKey = String((cfg && cfg.anonKey) || '').trim();
+
+    if (cleanUrl && cleanKey) {
       try {
-        await loadScriptOnce('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
+        await loadSupabaseSdkWithFallback();
         if (window.supabase && typeof window.supabase.createClient === 'function') {
-          supabaseClient = window.supabase.createClient(cfg.url.trim(), cfg.anonKey.trim());
+          supabaseClient = window.supabase.createClient(cleanUrl, cleanKey);
           const { data } = await supabaseClient.auth.getUser();
           if (data && data.user) {
             currentUser = {
