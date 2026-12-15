@@ -8,81 +8,153 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- ======================== 首頁強制登入閘門（未登入前僅顯示此畫面） ======================== -->
+  <!-- ======================== 首頁強制登入畫面 ======================== -->
   <div class="auth-gate" id="authGateScreen">
-    <div class="auth-gate-card">
-      <div class="auth-gate-hero">
-        <span class="brand-mark auth-hero-mark" aria-hidden="true">★</span>
-        <h1>TypeFlow · 字流中英文打字平臺</h1>
-        <p>請先登入你的帳號開始練習、課堂測評或管理班級成績</p>
-        <div class="role-intro-pills">
-          <span class="role-pill role-admin">👑 管理員：帳號權限管理</span>
-          <span class="role-pill role-teacher">👩‍🏫 老師：出題與成績管理</span>
-          <span class="role-pill role-student">🎒 學生：打字練習與課堂測評</span>
+    <!-- 活潑漂浮裝飾鍵帽（純裝飾） -->
+    <div class="auth-bg-decor" aria-hidden="true">
+      <span class="float-key fk-1">A</span>
+      <span class="float-key fk-2">S</span>
+      <span class="float-key fk-3">D</span>
+      <span class="float-key fk-4">F</span>
+      <span class="float-key fk-5">詩</span>
+      <span class="float-key fk-6">★</span>
+    </div>
+
+    <div class="auth-split-shell">
+      <!-- 左側：陽光童趣插畫歡迎面板 -->
+      <div class="auth-visual-panel">
+        <div class="auth-brand-pill">
+          <span class="auth-brand-star" aria-hidden="true">★</span>
+          <span>TypeFlow 字流小教室</span>
+        </div>
+
+        <!-- 可愛微笑鍵盤與飛舞星星插畫 (SVG) -->
+        <div class="auth-illustration" aria-hidden="true">
+          <svg viewBox="0 0 320 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="52" cy="42" r="24" fill="#FEF08A" opacity="0.85"/>
+            <circle cx="272" cy="36" r="14" fill="#BAE6FD" opacity="0.9"/>
+            <circle cx="286" cy="148" r="18" fill="#BBF7D0" opacity="0.85"/>
+            <rect x="34" y="64" width="252" height="114" rx="24" fill="#FFFFFF" stroke="#FDBA74" stroke-width="4"/>
+            <rect x="34" y="160" width="252" height="18" rx="9" fill="#FFEDD5"/>
+            <!-- 第一排彩色積木鍵帽 -->
+            <rect x="52" y="82" width="32" height="28" rx="8" fill="#FED7AA"/>
+            <rect x="92" y="82" width="32" height="28" rx="8" fill="#BAE6FD"/>
+            <rect x="132" y="82" width="32" height="28" rx="8" fill="#BBF7D0"/>
+            <rect x="172" y="82" width="32" height="28" rx="8" fill="#FBCFE8"/>
+            <rect x="212" y="82" width="56" height="28" rx="8" fill="#DDD6FE"/>
+            <!-- 第二排鍵帽＋可愛表情 -->
+            <rect x="52" y="118" width="44" height="28" rx="8" fill="#FEF08A"/>
+            <rect x="104" y="118" width="112" height="28" rx="10" fill="#FF7A29"/>
+            <rect x="224" y="118" width="44" height="28" rx="8" fill="#A5F3FC"/>
+            <!-- 空白鍵上的笑臉 -->
+            <circle cx="144" cy="130" r="3" fill="#FFFFFF"/>
+            <circle cx="176" cy="130" r="3" fill="#FFFFFF"/>
+            <path d="M152 135C155.5 139 164.5 139 168 135" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+            <!-- 浮動閃亮星星 -->
+            <path d="M250 56L253 63L260 66L253 69L250 76L247 69L240 66L247 63L250 56Z" fill="#F59E0B"/>
+            <path d="M74 44L76 49L81 51L76 53L74 58L72 53L67 51L72 49L74 44Z" fill="#FB7185"/>
+          </svg>
+        </div>
+
+        <h1 class="auth-visual-title">每天十分鐘<br/>變身中英文打字小達人！</h1>
+        <p class="auth-visual-desc">伴隨清脆音效、古詩拼音與五指鍵盤引導，讓練習打字變得輕鬆又有趣。</p>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-item">
+            <span class="af-icon">📜</span>
+            <span>24 首經典古詩詞＋拼音標註</span>
+          </div>
+          <div class="auth-feature-item">
+            <span class="af-icon">⌨️</span>
+            <span>英文上中下排分區與五指指引</span>
+          </div>
+          <div class="auth-feature-item">
+            <span class="af-icon">🏆</span>
+            <span>課堂代碼測評與榮譽成績獎狀</span>
+          </div>
         </div>
       </div>
 
-      <div class="auth-gate-status hidden" id="gateCloudError"></div>
-
-      <!-- 雲端帳密登入 / 註冊表單 -->
-      <div id="gateCloudAuthBox">
-        <div class="segmented gate-tabs" id="gateAuthTabs">
-          <button type="button" class="seg-btn active" data-gate-mode="signin">帳號登入</button>
-          <button type="button" class="seg-btn" data-gate-mode="signup">註冊新帳號</button>
+      <!-- 右側：乾淨圓潤登入／註冊表單 -->
+      <div class="auth-form-panel">
+        <div class="auth-form-head">
+          <h2 id="gateHeadingTitle">歡迎回來！</h2>
+          <p id="gateHeadingSub">請輸入你的校園帳號與密碼</p>
         </div>
 
-        <form id="gateAuthForm" class="modal-form">
-          <div class="form-field">
-            <label for="gateEmailInput">電子信箱（帳號）</label>
-            <input type="email" id="gateEmailInput" placeholder="you@school.edu" autocomplete="email" required />
-          </div>
-          <div class="form-field">
-            <label for="gatePasswordInput">密碼（至少 6 碼）</label>
-            <input type="password" id="gatePasswordInput" minlength="6" placeholder="請輸入密碼" autocomplete="current-password" required />
+        <div class="auth-gate-status hidden" id="gateCloudError"></div>
+
+        <div id="gateCloudAuthBox">
+          <div class="segmented gate-tabs" id="gateAuthTabs">
+            <button type="button" class="seg-btn active" data-gate-mode="signin">帳號登入</button>
+            <button type="button" class="seg-btn" data-gate-mode="signup">新同學註冊</button>
           </div>
 
-          <div id="gateSignupFields" class="hidden">
+          <form id="gateAuthForm" class="modal-form auth-clean-form">
             <div class="form-field">
-              <label for="gateDisplayNameInput">真實姓名／顯示暱稱</label>
-              <input type="text" id="gateDisplayNameInput" maxlength="24" placeholder="例如：陳大文" />
-            </div>
-            <div class="form-row-2">
-              <div class="form-field">
-                <label for="gateClassInput">班級（選填）</label>
-                <input type="text" id="gateClassInput" maxlength="24" placeholder="例如：P3A" />
-              </div>
-              <div class="form-field">
-                <label for="gateStudentNoInput">座號／學號（選填）</label>
-                <input type="text" id="gateStudentNoInput" maxlength="16" placeholder="例如：08" />
+              <label for="gateEmailInput">電子信箱</label>
+              <div class="input-with-icon">
+                <span class="field-icon" aria-hidden="true">✉️</span>
+                <input type="email" id="gateEmailInput" placeholder="請輸入電子信箱" autocomplete="email" required />
               </div>
             </div>
-            <p class="gate-role-note">ℹ️ 新註冊帳號預設為「學生」；系統首位註冊者自動設為「管理員」，老師與管理員角色由管理員於後台指派。</p>
+            <div class="form-field">
+              <label for="gatePasswordInput">密碼</label>
+              <div class="input-with-icon">
+                <span class="field-icon" aria-hidden="true">🔒</span>
+                <input type="password" id="gatePasswordInput" minlength="6" placeholder="請輸入至少 6 碼密碼" autocomplete="current-password" required />
+              </div>
+            </div>
+
+            <div id="gateSignupFields" class="hidden">
+              <div class="form-field">
+                <label for="gateDisplayNameInput">姓名</label>
+                <div class="input-with-icon">
+                  <span class="field-icon" aria-hidden="true">😊</span>
+                  <input type="text" id="gateDisplayNameInput" maxlength="24" placeholder="請輸入你的姓名" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="gateClassInput">班級（選填）</label>
+                  <input type="text" id="gateClassInput" maxlength="24" placeholder="例如：P3A" />
+                </div>
+                <div class="form-field">
+                  <label for="gateStudentNoInput">座號（選填）</label>
+                  <input type="text" id="gateStudentNoInput" maxlength="16" placeholder="例如：08" />
+                </div>
+              </div>
+              <p class="gate-role-note">新註冊帳號預設為學生身分，老師權限由學校管理員開通。</p>
+            </div>
+
+            <p class="form-message hidden" id="gateAuthMessage"></p>
+            <button type="submit" class="primary-btn full-btn auth-submit-big" id="gateAuthSubmitBtn">開始打字之旅 →</button>
+          </form>
+
+          <div class="auth-role-footer">
+            <span class="role-pill role-student">🎒 學生</span>
+            <span class="role-pill role-teacher">👩‍🏫 老師</span>
+            <span class="role-pill role-admin">👑 管理員</span>
           </div>
-
-          <p class="form-message hidden" id="gateAuthMessage"></p>
-          <button type="submit" class="primary-btn full-btn" id="gateAuthSubmitBtn">登入進入平臺 →</button>
-        </form>
-      </div>
-
-      <!-- 本機離線模式三角色快速體驗入口 -->
-      <div id="gateOfflineDemoBox" class="hidden">
-        <div class="info-banner">
-          <strong>目前為本機離線模式（未連結 Supabase）</strong>
-          <p>請點選下方任一示範角色立即體驗對應權限介面：</p>
         </div>
-        <div class="demo-role-grid">
-          <button type="button" class="demo-role-btn role-admin" data-demo-role="admin">
-            <strong>👑 管理員體驗</strong>
-            <span>管理所有帳號、切換角色與全校任務</span>
-          </button>
-          <button type="button" class="demo-role-btn role-teacher" data-demo-role="teacher">
-            <strong>👩‍🏫 老師體驗</strong>
-            <span>發佈 6 位數代碼、請假補測、匯出 Excel</span>
-          </button>
-          <button type="button" class="demo-role-btn role-student" data-demo-role="student">
-            <strong>🎒 學生體驗</strong>
-            <span>中英文練習、古詩選篇、輸入代碼交作業</span>
-          </button>
+
+        <!-- 離線備援入口（僅於無法連線伺服器時顯示） -->
+        <div id="gateOfflineDemoBox" class="hidden">
+          <p class="section-desc" style="margin-bottom:14px;">目前為單機練習模式，請選擇身分進入：</p>
+          <div class="demo-role-grid">
+            <button type="button" class="demo-role-btn role-student" data-demo-role="student">
+              <strong>🎒 學生入口</strong>
+              <span>中英文打字練習與課堂測評</span>
+            </button>
+            <button type="button" class="demo-role-btn role-teacher" data-demo-role="teacher">
+              <strong>👩‍🏫 老師入口</strong>
+              <span>出題管理、成績查詢與匯出</span>
+            </button>
+            <button type="button" class="demo-role-btn role-admin" data-demo-role="admin">
+              <strong>👑 管理員入口</strong>
+              <span>全校帳號與權限管理</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -286,7 +358,7 @@
                   />
                   <button type="button" class="ghost-btn" id="skipWarmupBtn">略過直接開始</button>
                 </div>
-                <div class="warmup-hint" id="warmupFeedback">確認無誤後將自動進入正式練習（也可按右上角 🛡️ 關閉檢測）</div>
+                <div class="warmup-hint" id="warmupFeedback">輸入正確後將自動開始練習</div>
               </div>
             </div>
 
@@ -301,8 +373,8 @@
               <span><kbd>Tab</kbd> 換下一篇</span>
               <span class="legend-chip"><i class="swatch sw-ok"></i>正確</span>
               <span class="legend-chip"><i class="swatch sw-err"></i>錯字</span>
-              <span class="legend-chip"><i class="swatch sw-miss"></i>漏字自動對齊</span>
-              <span class="ime-tip">已啟用 IME 防誤判 ＋ 防貼上／防語音偵測</span>
+              <span class="legend-chip"><i class="swatch sw-miss"></i>漏字對齊</span>
+              <span class="ime-tip">請用鍵盤專心練習 ✨</span>
             </div>
           </div>
         </div>
@@ -328,7 +400,7 @@
         <div class="section-header">
           <div>
             <h1 class="section-title">個人練習紀錄</h1>
-            <p class="section-desc" id="historyStorageHint">目前儲存於本機瀏覽器（localStorage）；連結 Supabase 後將自動雲端同步。</p>
+            <p class="section-desc" id="historyStorageHint">查看每一次打字的速度與準確率進步軌跡。</p>
           </div>
           <div class="section-actions">
             <select id="historyLangFilter" class="select-input" aria-label="依語言篩選">
@@ -337,7 +409,7 @@
               <option value="zh-CN">简体中文</option>
               <option value="en">English</option>
             </select>
-            <button class="ghost-btn danger-ghost" id="clearHistoryBtn">清除本機紀錄</button>
+            <button class="ghost-btn danger-ghost" id="clearHistoryBtn">清除紀錄</button>
           </div>
         </div>
 
@@ -384,8 +456,8 @@
       <section id="view-leaderboard" class="view">
         <div class="section-header">
           <div>
-            <h1 class="section-title">三維度排行榜</h1>
-            <p class="section-desc" id="leaderboardSourceHint">目前顯示示範排行與你的本機成績（速度榜需準確率 ≥ 80% 才列入）；連結 Supabase 後自動切換全站即時排行。</p>
+            <h1 class="section-title">榮譽排行榜</h1>
+            <p class="section-desc" id="leaderboardSourceHint">努力練習爭取上榜！速度榜需達準確率 80% 以上才列入計算。</p>
           </div>
           <div class="leaderboard-controls">
             <div class="segmented" id="leaderboardBoardTabs">
@@ -454,7 +526,7 @@
             </form>
 
             <div class="classroom-tip" id="classroomModeTip">
-              💡 <strong>本機預覽提示</strong>：你可以直接輸入示範代碼 <code>123456</code> 立即體驗學生領題與交卷流程，再到「教師後台」查看剛交上來的成績！
+              請向老師領取 6 位數課堂代碼，測驗完成後成績將自動送交給老師。
             </div>
           </div>
         </div>
@@ -465,7 +537,7 @@
         <div class="section-header">
           <div>
             <h1 class="section-title">教師出題與成績後台</h1>
-            <p class="section-desc" id="teacherBackendHint">目前為本機預覽模式（資料存於瀏覽器）；連結 Supabase 並登入教師帳號後即啟用跨裝置公網收卷。</p>
+            <p class="section-desc" id="teacherBackendHint">建立 6 位數課堂測評、查閱班級繳交狀況、管理請假補測與匯出 Excel 成績表。</p>
           </div>
           <div class="section-actions">
             <button type="button" class="ghost-btn" id="teacherRefreshBtn">↻ 重新整理</button>
@@ -473,10 +545,8 @@
           </div>
         </div>
 
-        <!-- 若已連結 Supabase 但尚未登入，提示登入 -->
         <div class="info-banner hidden" id="teacherLoginNotice">
           <strong>請先登入教師帳號</strong>
-          <p>你已連結 Supabase 雲端資料庫，請點擊右上角帳號按鈕登入（或註冊）教師帳號，即可建立任務並查看全班學生繳交紀錄。</p>
         </div>
 
         <div class="summary-grid" id="teacherSummaryGrid">
@@ -485,7 +555,7 @@
             <strong class="summary-val" id="tStatAssignments">0</strong>
           </div>
           <div class="summary-card">
-            <span class="summary-label">進行中任務</span>
+            <span class="summary-label">開放中任務</span>
             <strong class="summary-val accent" id="tStatActive">0</strong>
           </div>
           <div class="summary-card">
@@ -493,8 +563,8 @@
             <strong class="summary-val" id="tStatSubmissions">0</strong>
           </div>
           <div class="summary-card">
-            <span class="summary-label">資料連線狀態</span>
-            <strong class="summary-val" id="tStatStorageMode" style="font-size:1.1rem">本機預覽</strong>
+            <span class="summary-label">請假補測登記</span>
+            <strong class="summary-val" id="tStatStorageMode">0 人</strong>
           </div>
         </div>
 
@@ -509,7 +579,7 @@
         <div class="section-header">
           <div>
             <h1 class="section-title">管理員帳號與權限後台</h1>
-            <p class="section-desc">指派老師與管理員權限、維護班級座號，或停用／啟用帳號（權限即時受 Supabase RLS 強制保護）。</p>
+            <p class="section-desc">管理全校帳號角色（管理員／老師／學生）、班級座號與帳號啟用狀態。</p>
           </div>
           <div class="section-actions">
             <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、信箱或班級..." />
@@ -563,7 +633,7 @@
 
     <!-- 頁尾 -->
     <footer class="footer">
-      <span>TypeFlow 字流打字第一階段 · 融合專業拼音對齊引擎與教學友善設計 · 支援 GitHub Pages + Supabase</span>
+      <span>TypeFlow 字流中英文打字平臺 · 快樂學習，天天進步</span>
     </footer>
   </div>
 

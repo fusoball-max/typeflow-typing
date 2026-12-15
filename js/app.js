@@ -55,6 +55,8 @@
   // ======================== DOM 參照 ========================
   const dom = {
     authGateScreen: document.getElementById('authGateScreen'),
+    gateHeadingTitle: document.getElementById('gateHeadingTitle'),
+    gateHeadingSub: document.getElementById('gateHeadingSub'),
     gateCloudError: document.getElementById('gateCloudError'),
     gateCloudAuthBox: document.getElementById('gateCloudAuthBox'),
     gateAuthTabs: document.getElementById('gateAuthTabs'),
@@ -375,12 +377,6 @@
     if (dom.joinStudentNoInput && !dom.joinStudentNoInput.value && user.studentNo) {
       dom.joinStudentNoInput.value = user.studentNo;
     }
-
-    if (isCloud) {
-      dom.historyStorageHint.textContent = '已連線至 Supabase 雲端資料庫，個人練習紀錄會自動跨裝置同步。';
-      dom.leaderboardSourceHint.textContent = '顯示來自 Supabase PostgreSQL 資料庫的全站即時排行榜（速度榜需準確率 ≥ 80%）。';
-      dom.classroomModeTip.innerHTML = '☁️ <strong>已連線 Supabase 雲端收卷</strong>：輸入老師發佈的 6 位數代碼，系統會自動帶入你的帳號姓名與座號並安全交卷。';
-    }
   }
 
   function showAuthGate() {
@@ -392,7 +388,7 @@
     const err = Storage.getCloudInitError();
     dom.gateCloudError.classList.toggle('hidden', !err);
     if (err) {
-      dom.gateCloudError.textContent = `⚠️ Supabase 連線提示：${err}`;
+      dom.gateCloudError.textContent = '目前無法連線至伺服器，請稍後再試或檢查網路連線。';
     }
 
     dom.gateCloudAuthBox.classList.toggle('hidden', !isCloud);
@@ -448,10 +444,10 @@
       ? `請先試打 <strong>${escapeHtml(word)}</strong>，確認系統已切換至中文輸入法`
       : `請先試打 <strong>${escapeHtml(word)}</strong>，確認系統已切換至英文鍵盤`;
     dom.warmupInput.value = '';
-    dom.warmupFeedback.textContent = '確認無誤後將自動開始（按右上角 🛡️ 可關閉暖身檢測）';
+    dom.warmupFeedback.textContent = '輸入正確後將自動開始練習';
     dom.warmupOverlay.classList.remove('hidden');
     dom.focusOverlay.classList.add('hidden');
-    window.setTimeout(() => dom.warmupInput.focus(), 30);
+    window.setTimeout(() => dom.warmupInput.focus({ preventScroll: true }), 30);
   }
 
   function passWarmup() {
@@ -994,7 +990,7 @@
       : gradeObj.note;
 
     dom.resultNextBtn.classList.toggle('hidden', Boolean(state.activeAssignment));
-    dom.certNameInput.value = displayName === '訪客（本機）' ? '' : displayName;
+    dom.certNameInput.value = displayName || '';
 
     dom.resultMainLabel.textContent = isChineseLang(state.lang) ? '每分鐘字數 (CPM)' : '每分鐘單字 (WPM)';
     dom.resultMainSpeed.textContent = String(mainSpeed);
@@ -1407,16 +1403,12 @@
   }
 
   async function renderTeacherView() {
-    const isCloud = Storage.isCloudEnabled();
     const user = Storage.getUser();
     if (!user || (user.role !== 'teacher' && user.role !== 'admin')) return;
 
-    dom.tStatStorageMode.textContent = isCloud ? 'Supabase 雲端' : '本機預覽';
-    dom.teacherBackendHint.textContent = isCloud
-      ? (user.role === 'admin'
-        ? '管理員視角：可檢視並管理全校所有老師發佈的測評任務與學生繳交紀錄。'
-        : '已連結 Supabase 雲端資料庫：學生透過公網輸入 6 位數代碼交卷後會即時顯示於下方。')
-      : '目前為本機預覽模式（已內建示範代碼 123456）。';
+    dom.teacherBackendHint.textContent = user.role === 'admin'
+      ? '檢視與管理全校各班級的打字測評任務、繳交成績與請假補測名單。'
+      : '建立 6 位數課堂測評、查閱班級繳交狀況、管理請假補測與匯出 Excel 成績表。';
 
     dom.teacherLoginNotice.classList.add('hidden');
     dom.openCreateAssignmentBtn.disabled = false;
@@ -1427,10 +1419,12 @@
 
       const activeCount = list.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
       const totalSubs = list.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0);
+      const totalLeaves = list.reduce((acc, a) => acc + (a.leaves ? a.leaves.length : 0), 0);
 
       dom.tStatAssignments.textContent = String(list.length);
       dom.tStatActive.textContent = String(activeCount);
       dom.tStatSubmissions.textContent = String(totalSubs);
+      dom.tStatStorageMode.textContent = `${totalLeaves} 人`;
 
       if (list.length === 0) {
         dom.teacherAssignmentList.innerHTML = '';
@@ -1490,7 +1484,7 @@
         })
         .join('');
     } catch (err) {
-      dom.teacherAssignmentList.innerHTML = `<div class="info-banner">載入失敗：${escapeHtml(err.message || '請確認 Supabase schema.sql 已執行')}</div>`;
+      dom.teacherAssignmentList.innerHTML = `<div class="info-banner">暫時無法載入任務清單，請稍後重新整理再試。</div>`;
     }
   }
 
@@ -1581,7 +1575,7 @@
 
       filterAndPaintAdminTable();
     } catch (err) {
-      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="6">載入帳號失敗：${escapeHtml(err.message || '請確認已在 Supabase 執行新版 schema.sql')}</td></tr>`;
+      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="6">暫時無法載入帳號列表，請稍後重新整理再試。</td></tr>`;
     }
   }
 
@@ -1842,7 +1836,9 @@
     dom.gateAuthTabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
     dom.gateSignupFields.classList.toggle('hidden', !isSignup);
     dom.gateDisplayNameInput.required = isSignup;
-    dom.gateAuthSubmitBtn.textContent = isSignup ? '建立帳號並加入 →' : '登入進入平臺 →';
+    dom.gateHeadingTitle.textContent = isSignup ? '加入打字小教室！' : '歡迎回來！';
+    dom.gateHeadingSub.textContent = isSignup ? '填寫基本資料，立即建立你的專屬練習帳號' : '請輸入你的校園帳號與密碼';
+    dom.gateAuthSubmitBtn.textContent = isSignup ? '建立我的帳號 →' : '開始打字之旅 →';
     dom.gateAuthMessage.classList.add('hidden');
   });
 
@@ -2170,7 +2166,7 @@
   // 歷史與三維排行榜控制
   dom.historyLangFilter.addEventListener('change', renderHistoryView);
   dom.clearHistoryBtn.addEventListener('click', () => {
-    if (confirm('確定要清除所有本機練習紀錄嗎？此動作無法復原。')) {
+    if (confirm('確定要清除個人練習紀錄嗎？此動作無法復原。')) {
       Storage.clearLocalHistory();
       renderHistoryView();
     }
