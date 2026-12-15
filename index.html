@@ -8,7 +8,88 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- ======================== 首頁強制登入閘門（未登入前僅顯示此畫面） ======================== -->
+  <div class="auth-gate" id="authGateScreen">
+    <div class="auth-gate-card">
+      <div class="auth-gate-hero">
+        <span class="brand-mark auth-hero-mark" aria-hidden="true">★</span>
+        <h1>TypeFlow · 字流中英文打字平臺</h1>
+        <p>請先登入你的帳號開始練習、課堂測評或管理班級成績</p>
+        <div class="role-intro-pills">
+          <span class="role-pill role-admin">👑 管理員：帳號權限管理</span>
+          <span class="role-pill role-teacher">👩‍🏫 老師：出題與成績管理</span>
+          <span class="role-pill role-student">🎒 學生：打字練習與課堂測評</span>
+        </div>
+      </div>
+
+      <div class="auth-gate-status hidden" id="gateCloudError"></div>
+
+      <!-- 雲端帳密登入 / 註冊表單 -->
+      <div id="gateCloudAuthBox">
+        <div class="segmented gate-tabs" id="gateAuthTabs">
+          <button type="button" class="seg-btn active" data-gate-mode="signin">帳號登入</button>
+          <button type="button" class="seg-btn" data-gate-mode="signup">註冊新帳號</button>
+        </div>
+
+        <form id="gateAuthForm" class="modal-form">
+          <div class="form-field">
+            <label for="gateEmailInput">電子信箱（帳號）</label>
+            <input type="email" id="gateEmailInput" placeholder="you@school.edu" autocomplete="email" required />
+          </div>
+          <div class="form-field">
+            <label for="gatePasswordInput">密碼（至少 6 碼）</label>
+            <input type="password" id="gatePasswordInput" minlength="6" placeholder="請輸入密碼" autocomplete="current-password" required />
+          </div>
+
+          <div id="gateSignupFields" class="hidden">
+            <div class="form-field">
+              <label for="gateDisplayNameInput">真實姓名／顯示暱稱</label>
+              <input type="text" id="gateDisplayNameInput" maxlength="24" placeholder="例如：陳大文" />
+            </div>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="gateClassInput">班級（選填）</label>
+                <input type="text" id="gateClassInput" maxlength="24" placeholder="例如：P3A" />
+              </div>
+              <div class="form-field">
+                <label for="gateStudentNoInput">座號／學號（選填）</label>
+                <input type="text" id="gateStudentNoInput" maxlength="16" placeholder="例如：08" />
+              </div>
+            </div>
+            <p class="gate-role-note">ℹ️ 新註冊帳號預設為「學生」；系統首位註冊者自動設為「管理員」，老師與管理員角色由管理員於後台指派。</p>
+          </div>
+
+          <p class="form-message hidden" id="gateAuthMessage"></p>
+          <button type="submit" class="primary-btn full-btn" id="gateAuthSubmitBtn">登入進入平臺 →</button>
+        </form>
+      </div>
+
+      <!-- 本機離線模式三角色快速體驗入口 -->
+      <div id="gateOfflineDemoBox" class="hidden">
+        <div class="info-banner">
+          <strong>目前為本機離線模式（未連結 Supabase）</strong>
+          <p>請點選下方任一示範角色立即體驗對應權限介面：</p>
+        </div>
+        <div class="demo-role-grid">
+          <button type="button" class="demo-role-btn role-admin" data-demo-role="admin">
+            <strong>👑 管理員體驗</strong>
+            <span>管理所有帳號、切換角色與全校任務</span>
+          </button>
+          <button type="button" class="demo-role-btn role-teacher" data-demo-role="teacher">
+            <strong>👩‍🏫 老師體驗</strong>
+            <span>發佈 6 位數代碼、請假補測、匯出 Excel</span>
+          </button>
+          <button type="button" class="demo-role-btn role-student" data-demo-role="student">
+            <strong>🎒 學生體驗</strong>
+            <span>中英文練習、古詩選篇、輸入代碼交作業</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== 主應用程式（登入後顯示） ======================== -->
+  <div class="app-shell hidden" id="appShell">
     <!-- 頂部導覽列 -->
     <header class="topbar">
       <div class="brand" id="brandHome" role="button" tabindex="0" title="回到練習頁">
@@ -24,7 +105,8 @@
         <button class="nav-tab" data-view="classroom">課堂代碼</button>
         <button class="nav-tab" data-view="history">練習紀錄</button>
         <button class="nav-tab" data-view="leaderboard">排行榜</button>
-        <button class="nav-tab" data-view="teacher">教師後台</button>
+        <button class="nav-tab hidden" id="navTeacherTab" data-view="teacher">教師後台</button>
+        <button class="nav-tab hidden" id="navAdminTab" data-view="admin">管理後台</button>
       </nav>
 
       <div class="topbar-actions">
@@ -44,7 +126,8 @@
         </button>
         <button class="account-btn" id="authOpenBtn">
           <span class="status-dot" id="backendStatusDot"></span>
-          <span id="accountLabel">訪客（本機）</span>
+          <span class="role-mini-badge" id="topbarRoleBadge">學生</span>
+          <span id="accountLabel">未登入</span>
         </button>
       </div>
     </header>
@@ -420,6 +503,62 @@
           尚未建立任何測評任務，點擊右上角「+ 建立 6 位數課堂測評」立即出題！
         </div>
       </section>
+
+      <!-- ======================== 視圖 6：管理員帳號與角色後台 ======================== -->
+      <section id="view-admin" class="view">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">管理員帳號與權限後台</h1>
+            <p class="section-desc">指派老師與管理員權限、維護班級座號，或停用／啟用帳號（權限即時受 Supabase RLS 強制保護）。</p>
+          </div>
+          <div class="section-actions">
+            <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、信箱或班級..." />
+            <select id="adminRoleFilter" class="select-input" aria-label="篩選角色">
+              <option value="all">全部角色</option>
+              <option value="admin">👑 管理員</option>
+              <option value="teacher">👩‍🏫 老師</option>
+              <option value="student">🎒 學生</option>
+            </select>
+            <button type="button" class="ghost-btn" id="adminRefreshBtn">↻ 重新整理</button>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-label">全站帳號總數</span>
+            <strong class="summary-val" id="aStatTotal">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">👑 管理員</span>
+            <strong class="summary-val accent" id="aStatAdmins">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">👩‍🏫 老師</span>
+            <strong class="summary-val" id="aStatTeachers">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">🎒 學生</span>
+            <strong class="summary-val" id="aStatStudents">0</strong>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>姓名 / 信箱</th>
+                <th>角色權限</th>
+                <th>班級</th>
+                <th>座號</th>
+                <th>帳號狀態</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTableBody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="adminUsersEmpty">找不到符合條件的帳號。</div>
+        </div>
+      </section>
     </main>
 
     <!-- 頁尾 -->
@@ -521,57 +660,42 @@
     </div>
   </div>
 
-  <!-- ======================== 帳號與雲端連線彈窗 ======================== -->
+  <!-- ======================== 個人帳號資料與登出彈窗 ======================== -->
   <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="authModalTitle">帳號與雲端同步設定</h2>
+        <div>
+          <span class="modal-badge" id="profileRoleBadge">目前角色：學生</span>
+          <h2 id="authModalTitle">個人帳號設定</h2>
+        </div>
         <button class="icon-btn" id="closeAuthModal" aria-label="關閉">✕</button>
       </div>
 
-      <div id="localModeNotice" class="info-banner">
-        <strong>目前為本機離線模式（未連結 Supabase）</strong>
-        <p>你可以設定一個本機顯示暱稱來體驗排行榜與成績單圖片；未來只要在 <code>js/config.js</code> 填入 Supabase Project URL 與 Anon Key，即可立即啟用雲端登入與跨裝置同步。</p>
+      <div class="info-banner success" id="profileAccountSummary">
+        登入帳號：<strong id="loggedInEmail">-</strong>
       </div>
 
-      <form id="localProfileForm" class="modal-form">
+      <form id="profileUpdateForm" class="modal-form">
         <div class="form-field">
-          <label for="localNicknameInput">本機顯示暱稱</label>
-          <input type="text" id="localNicknameInput" placeholder="輸入你在排行榜與成績單顯示的名稱" maxlength="24" required />
+          <label for="profileDisplayNameInput">姓名／顯示暱稱</label>
+          <input type="text" id="profileDisplayNameInput" maxlength="24" required />
         </div>
-        <div class="modal-footer">
-          <button type="submit" class="primary-btn">儲存暱稱</button>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="profileClassInput">班級</label>
+            <input type="text" id="profileClassInput" maxlength="24" placeholder="例如：P3A" />
+          </div>
+          <div class="form-field">
+            <label for="profileStudentNoInput">座號／學號</label>
+            <input type="text" id="profileStudentNoInput" maxlength="16" placeholder="例如：08" />
+          </div>
         </div>
-      </form>
-
-      <form id="supabaseAuthForm" class="modal-form hidden">
-        <div class="form-field">
-          <label for="authEmailInput">電子信箱</label>
-          <input type="email" id="authEmailInput" placeholder="you@example.com" required />
-        </div>
-        <div class="form-field">
-          <label for="authPasswordInput">密碼（至少 6 碼）</label>
-          <input type="password" id="authPasswordInput" minlength="6" required />
-        </div>
-        <div class="form-field hidden" id="authDisplayNameField">
-          <label for="authDisplayNameInput">顯示暱稱</label>
-          <input type="text" id="authDisplayNameInput" placeholder="例如：打字快手" maxlength="24" />
-        </div>
-        <p class="form-message hidden" id="authMessage"></p>
+        <p class="form-message hidden" id="profileUpdateMessage"></p>
         <div class="modal-footer spread">
-          <button type="button" class="ghost-btn" id="toggleAuthModeBtn">切換為註冊新帳號</button>
-          <button type="submit" class="primary-btn" id="authSubmitBtn">登入</button>
+          <button type="button" class="ghost-btn danger-ghost" id="logoutBtn">登出帳號</button>
+          <button type="submit" class="primary-btn">儲存個人資料</button>
         </div>
       </form>
-
-      <div id="supabaseLoggedInBox" class="hidden">
-        <div class="info-banner success">
-          已連結 Supabase 雲端同步，帳號：<strong id="loggedInEmail"></strong>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="ghost-btn danger-ghost" id="logoutBtn">登出帳號</button>
-        </div>
-      </div>
     </div>
   </div>
 

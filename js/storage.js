@@ -1,17 +1,24 @@
 /**
- * TypeFlow 第二階段資料存取層（LocalStorage + Supabase 雙模式適配器）
- * - 填入 js/config.js 金鑰後會自動動態載入官方 @supabase/supabase-js@2 SDK
- * - 支援：會員驗證、自由練習紀錄、三維排行榜、教師出題管理、6 位數課堂代碼 RPC、請假補測與 Excel CSV 匯出
+ * TypeFlow 三角色權限資料存取層（管理員 / 老師 / 學生）
+ * - 支援 Supabase Auth + PostgreSQL（嚴格依 profiles.role 區分權限）
+ * - 支援本機離線三角色快速體驗模式（管理員 / 老師 / 學生）
  */
 (function () {
   const LS_KEYS = {
     HISTORY: 'typeflow_history_v2',
-    NICKNAME: 'typeflow_nickname_v1',
     CUSTOM_TEXTS: 'typeflow_custom_texts_v1',
     PREFS: 'typeflow_prefs_v3',
     ASSIGNMENTS: 'typeflow_assignments_v1',
     SUBMISSIONS: 'typeflow_submissions_v1',
     LEAVES: 'typeflow_leaves_v1',
+    LOCAL_SESSION: 'typeflow_local_session_v1',
+    LOCAL_USERS: 'typeflow_local_users_v1',
+  };
+
+  const ROLE_LABELS = {
+    admin: '管理員',
+    teacher: '老師',
+    student: '學生',
   };
 
   const DEMO_LEADERBOARD = {
@@ -19,23 +26,19 @@
       { displayName: '晨風鍵客 (示範)', wpm: 72, cpm: 72, accuracy: 98.6, grade: 'S', gradeTone: 'gold', sessions: 18, createdAt: '2026-12-10T09:15:00Z' },
       { displayName: '墨韻小書生 (示範)', wpm: 56, cpm: 56, accuracy: 97.4, grade: 'S', gradeTone: 'gold', sessions: 26, createdAt: '2026-12-11T14:20:00Z' },
       { displayName: '古詩快手 (示範)', wpm: 42, cpm: 42, accuracy: 96.2, grade: 'A', gradeTone: 'green', sessions: 14, createdAt: '2026-12-12T20:05:00Z' },
-      { displayName: '穩紮穩打 (示範)', wpm: 28, cpm: 28, accuracy: 99.2, grade: 'A', gradeTone: 'green', sessions: 31, createdAt: '2026-12-13T11:40:00Z' },
     ],
     'zh-CN': [
       { displayName: '双拼达人 (示范)', wpm: 78, cpm: 78, accuracy: 98.8, grade: 'S', gradeTone: 'gold', sessions: 22, createdAt: '2026-12-10T10:00:00Z' },
       { displayName: '青云键盘 (示范)', wpm: 61, cpm: 61, accuracy: 97.1, grade: 'S', gradeTone: 'gold', sessions: 15, createdAt: '2026-12-12T16:30:00Z' },
-      { displayName: '指尖流光 (示范)', wpm: 39, cpm: 39, accuracy: 98.5, grade: 'A', gradeTone: 'green', sessions: 29, createdAt: '2026-12-14T08:50:00Z' },
     ],
     en: [
       { displayName: 'SwiftKeys (Demo)', wpm: 86, cpm: 430, accuracy: 99.1, grade: 'S', gradeTone: 'gold', sessions: 21, createdAt: '2026-12-10T07:30:00Z' },
       { displayName: 'Aria.dev (Demo)', wpm: 68, cpm: 340, accuracy: 98.2, grade: 'S', gradeTone: 'gold', sessions: 17, createdAt: '2026-12-11T19:15:00Z' },
-      { displayName: 'HomeRowHero (Demo)', wpm: 46, cpm: 230, accuracy: 97.8, grade: 'A', gradeTone: 'green', sessions: 34, createdAt: '2026-12-13T12:00:00Z' },
-      { displayName: 'SteadyPace (Demo)', wpm: 32, cpm: 160, accuracy: 99.5, grade: 'B', gradeTone: 'blue', sessions: 12, createdAt: '2026-12-14T15:25:00Z' },
     ],
   };
 
   let supabaseClient = null;
-  let currentUser = null;
+  let currentUser = null; // null = 未登入
   let cloudInitError = '';
 
   function readJson(key, fallback) {
@@ -76,52 +79,6 @@
     });
   }
 
-  function seedDemoAssignmentIfEmpty() {
-    const existing = readJson(LS_KEYS.ASSIGNMENTS, null);
-    if (existing !== null) return;
-    const demoId = 'local-asgn-1';
-    const expires = new Date(Date.now() + 7 * 86400000).toISOString();
-    writeJson(LS_KEYS.ASSIGNMENTS, [
-      {
-        id: demoId,
-        code: '123456',
-        title: '範例任務：唐詩《靜夜思》隨堂測評',
-        class_name: 'P3A 示範班',
-        language: 'zh-TW',
-        mode: 'passage',
-        duration_seconds: 0,
-        max_attempts: 3,
-        content: '床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。',
-        grade_preset: 'friendly',
-        is_active: true,
-        starts_at: new Date(Date.now() - 3600000).toISOString(),
-        expires_at: expires,
-        created_at: new Date().toISOString(),
-      },
-    ]);
-    writeJson(LS_KEYS.SUBMISSIONS, [
-      {
-        id: 'local-sub-1',
-        assignment_id: demoId,
-        student_name: '陳大文 (範例)',
-        student_no: '01',
-        attempt_number: 1,
-        wpm: 28,
-        cpm: 28,
-        accuracy: 95.8,
-        correct_chars: 23,
-        error_chars: 1,
-        missing_chars: 0,
-        duration_seconds: 49,
-        grade: 'A',
-        anti_cheat_passed: true,
-        verify_code: 'TF-DEMO-0001',
-        created_at: new Date(Date.now() - 1800000).toISOString(),
-      },
-    ]);
-    writeJson(LS_KEYS.LEAVES, []);
-  }
-
   function normalizeSupabaseUrl(raw) {
     return String(raw || '')
       .trim()
@@ -148,8 +105,100 @@
     throw lastErr || new Error('無法載入 Supabase SDK（請檢查網路連線或瀏覽器是否封鎖 CDN）');
   }
 
+  function seedLocalDemoData() {
+    if (readJson(LS_KEYS.LOCAL_USERS, null) === null) {
+      writeJson(LS_KEYS.LOCAL_USERS, [
+        { id: 'demo-admin', email: 'admin@school.local', display_name: '林主任（示範管理員）', role: 'admin', class_name: '資訊組', student_no: '', is_active: true, created_at: new Date().toISOString() },
+        { id: 'demo-teacher', email: 'teacher@school.local', display_name: '黃老師（示範老師）', role: 'teacher', class_name: 'P3A', student_no: '', is_active: true, created_at: new Date().toISOString() },
+        { id: 'demo-student', email: 'student@school.local', display_name: '陳大文（示範學生）', role: 'student', class_name: 'P3A', student_no: '01', is_active: true, created_at: new Date().toISOString() },
+      ]);
+    }
+    if (readJson(LS_KEYS.ASSIGNMENTS, null) === null) {
+      const demoId = 'local-asgn-1';
+      writeJson(LS_KEYS.ASSIGNMENTS, [
+        {
+          id: demoId,
+          teacher_id: 'demo-teacher',
+          code: '123456',
+          title: '範例任務：唐詩《靜夜思》隨堂測評',
+          class_name: 'P3A',
+          language: 'zh-TW',
+          mode: 'passage',
+          duration_seconds: 0,
+          max_attempts: 3,
+          content: '床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。',
+          grade_preset: 'friendly',
+          is_active: true,
+          starts_at: new Date(Date.now() - 3600000).toISOString(),
+          expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      writeJson(LS_KEYS.SUBMISSIONS, [
+        {
+          id: 'local-sub-1',
+          assignment_id: demoId,
+          student_user_id: 'demo-student',
+          student_name: '陳大文（示範學生）',
+          student_no: '01',
+          attempt_number: 1,
+          wpm: 28,
+          cpm: 28,
+          accuracy: 95.8,
+          correct_chars: 23,
+          error_chars: 1,
+          missing_chars: 0,
+          duration_seconds: 49,
+          grade: 'A',
+          anti_cheat_passed: true,
+          verify_code: 'TF-DEMO-0001',
+          created_at: new Date(Date.now() - 1800000).toISOString(),
+        },
+      ]);
+      writeJson(LS_KEYS.LEAVES, []);
+    }
+  }
+
+  async function hydrateCloudProfile(authUser) {
+    if (!supabaseClient || !authUser) {
+      currentUser = null;
+      return null;
+    }
+
+    const { data: profile, error } = await supabaseClient
+      .from('profiles')
+      .select('id, email, display_name, role, class_name, student_no, is_active')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[TypeFlow] 讀取 profiles 失敗：', error.message);
+    }
+
+    if (profile && profile.is_active === false) {
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      throw new Error('此帳號已被管理員停用，請聯繫管理員');
+    }
+
+    currentUser = {
+      id: authUser.id,
+      email: (profile && profile.email) || authUser.email || '',
+      displayName:
+        (profile && profile.display_name) ||
+        (authUser.user_metadata && authUser.user_metadata.display_name) ||
+        (authUser.email ? authUser.email.split('@')[0] : '使用者'),
+      role: (profile && profile.role) || 'student',
+      className: (profile && profile.class_name) || '',
+      studentNo: (profile && profile.student_no) || '',
+      isActive: true,
+      isCloud: true,
+    };
+    return currentUser;
+  }
+
   async function init() {
-    seedDemoAssignmentIfEmpty();
+    seedLocalDemoData();
     const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
     const cleanUrl = normalizeSupabaseUrl(cfg && cfg.url);
     const cleanKey = String((cfg && cfg.anonKey) || '').trim();
@@ -161,22 +210,34 @@
           supabaseClient = window.supabase.createClient(cleanUrl, cleanKey);
           const { data } = await supabaseClient.auth.getUser();
           if (data && data.user) {
-            currentUser = {
-              id: data.user.id,
-              email: data.user.email,
-              displayName:
-                (data.user.user_metadata && data.user.user_metadata.display_name) ||
-                (data.user.email ? data.user.email.split('@')[0] : '教師'),
-              isCloud: true,
-            };
+            await hydrateCloudProfile(data.user);
           }
         }
       } catch (err) {
         cloudInitError = err.message || 'Supabase 初始化失敗';
-        console.warn('[TypeFlow] Supabase 載入失敗，暫以本機模式運行：', cloudInitError);
+        console.warn('[TypeFlow] Supabase 載入失敗：', cloudInitError);
+      }
+    } else {
+      // 本機離線模式恢復先前登入的示範角色
+      const savedLocalId = localStorage.getItem(LS_KEYS.LOCAL_SESSION);
+      if (savedLocalId) {
+        const users = readJson(LS_KEYS.LOCAL_USERS, []);
+        const found = users.find((u) => u.id === savedLocalId && u.is_active !== false);
+        if (found) {
+          currentUser = {
+            id: found.id,
+            email: found.email,
+            displayName: found.display_name,
+            role: found.role,
+            className: found.class_name || '',
+            studentNo: found.student_no || '',
+            isActive: true,
+            isCloud: false,
+          };
+        }
       }
     }
-    return getUser();
+    return currentUser;
   }
 
   function isCloudEnabled() {
@@ -187,68 +248,172 @@
     return cloudInitError;
   }
 
-  function getLocalNickname() {
-    return localStorage.getItem(LS_KEYS.NICKNAME) || '訪客（本機）';
-  }
-
-  function setLocalNickname(name) {
-    const trimmed = (name || '').trim().slice(0, 24);
-    if (trimmed) localStorage.setItem(LS_KEYS.NICKNAME, trimmed);
-    return getUser();
+  function isLoggedIn() {
+    return Boolean(currentUser);
   }
 
   function getUser() {
-    if (currentUser) return currentUser;
-    return {
-      id: 'local-guest',
-      email: '',
-      displayName: getLocalNickname(),
-      isCloud: false,
-    };
+    return currentUser;
   }
 
-  async function signIn(email, password) {
-    if (!supabaseClient) throw new Error('尚未連結 Supabase');
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+  function getRoleLabel(role) {
+    return ROLE_LABELS[role] || '學生';
+  }
+
+  function demoLogin(role) {
+    const users = readJson(LS_KEYS.LOCAL_USERS, []);
+    const found = users.find((u) => u.role === role) || users[0];
+    if (!found) throw new Error('找不到示範帳號');
+    if (found.is_active === false) throw new Error('此示範帳號已停用');
+    localStorage.setItem(LS_KEYS.LOCAL_SESSION, found.id);
     currentUser = {
-      id: data.user.id,
-      email: data.user.email,
-      displayName:
-        (data.user.user_metadata && data.user.user_metadata.display_name) ||
-        email.split('@')[0],
-      isCloud: true,
+      id: found.id,
+      email: found.email,
+      displayName: found.display_name,
+      role: found.role,
+      className: found.class_name || '',
+      studentNo: found.student_no || '',
+      isActive: true,
+      isCloud: false,
     };
     return currentUser;
   }
 
-  async function signUp(email, password, displayName) {
-    if (!supabaseClient) throw new Error('尚未連結 Supabase');
+  async function signIn(email, password) {
+    if (!supabaseClient) throw new Error('尚未連結 Supabase 雲端資料庫');
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return hydrateCloudProfile(data.user);
+  }
+
+  async function signUp(email, password, displayName, className, studentNo) {
+    if (!supabaseClient) throw new Error('尚未連結 Supabase 雲端資料庫');
     const { data, error } = await supabaseClient.auth.signUp({
       email,
       password,
       options: {
-        data: { display_name: (displayName || email.split('@')[0]).trim() },
+        data: {
+          display_name: (displayName || email.split('@')[0]).trim(),
+          class_name: (className || '').trim(),
+          student_no: (studentNo || '').trim(),
+        },
       },
     });
     if (error) throw error;
-    return data;
+    // 若 Supabase 關閉信箱驗證，註冊完會直接帶回 session，立即登入
+    if (data && data.session && data.user) {
+      const profile = await hydrateCloudProfile(data.user);
+      return { signedIn: true, user: profile };
+    }
+    return { signedIn: false, user: null };
   }
 
   async function signOut() {
-    if (supabaseClient) await supabaseClient.auth.signOut();
+    if (supabaseClient) {
+      await supabaseClient.auth.signOut();
+    }
+    localStorage.removeItem(LS_KEYS.LOCAL_SESSION);
     currentUser = null;
-    return getUser();
+  }
+
+  async function updateOwnProfile(fields) {
+    if (!currentUser) throw new Error('尚未登入');
+    const displayName = (fields.displayName || '').trim().slice(0, 32);
+    const className = (fields.className || '').trim().slice(0, 32);
+    const studentNo = (fields.studentNo || '').trim().slice(0, 16);
+    if (!displayName) throw new Error('姓名／暱稱不可為空');
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('profiles')
+        .update({
+          display_name: displayName,
+          class_name: className,
+          student_no: studentNo,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', currentUser.id);
+      if (error) throw error;
+    } else {
+      const users = readJson(LS_KEYS.LOCAL_USERS, []);
+      users.forEach((u) => {
+        if (u.id === currentUser.id) {
+          u.display_name = displayName;
+          u.class_name = className;
+          u.student_no = studentNo;
+        }
+      });
+      writeJson(LS_KEYS.LOCAL_USERS, users);
+    }
+
+    currentUser.displayName = displayName;
+    currentUser.className = className;
+    currentUser.studentNo = studentNo;
+    return currentUser;
+  }
+
+  // ======================== 管理員專屬：帳號與角色管理 ========================
+  async function listAllProfiles() {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('需要管理員權限');
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .select('id, email, display_name, role, class_name, student_no, is_active, created_at')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    }
+
+    return readJson(LS_KEYS.LOCAL_USERS, []);
+  }
+
+  async function adminUpdateUser(userId, patch) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('需要管理員權限');
+    }
+    if (String(userId) === String(currentUser.id) && (patch.role !== 'admin' || patch.isActive === false)) {
+      throw new Error('不可停用或取消自己的管理員權限');
+    }
+
+    const updateObj = {
+      role: patch.role,
+      class_name: (patch.className || '').trim().slice(0, 32),
+      student_no: (patch.studentNo || '').trim().slice(0, 16),
+      is_active: patch.isActive !== false,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('profiles')
+        .update(updateObj)
+        .eq('id', userId);
+      if (error) throw error;
+      return;
+    }
+
+    const users = readJson(LS_KEYS.LOCAL_USERS, []);
+    users.forEach((u) => {
+      if (String(u.id) === String(userId)) {
+        Object.assign(u, updateObj);
+      }
+    });
+    writeJson(LS_KEYS.LOCAL_USERS, users);
   }
 
   // ======================== 自由練習紀錄與三維排行榜 ========================
   async function saveRecord(record) {
+    if (!currentUser) return null;
     const safeWpm = Math.max(0, Math.min(350, Math.round(record.wpm || 0)));
     const safeCpm = Math.max(0, Math.min(1800, Math.round(record.cpm || 0)));
     const safeAcc = Math.max(0, Math.min(100, Number((record.accuracy || 0).toFixed(1))));
 
     const entry = {
       id: 'rec-' + Date.now(),
+      userId: currentUser.id,
       language: record.language,
       category: record.category,
       mode: record.mode,
@@ -265,14 +430,14 @@
       antiCheatPassed: record.antiCheatPassed !== false,
       verifyCode: record.verifyCode || '',
       createdAt: new Date().toISOString(),
-      displayName: getUser().displayName,
+      displayName: currentUser.displayName,
     };
 
     const history = readJson(LS_KEYS.HISTORY, []);
     history.unshift(entry);
     writeJson(LS_KEYS.HISTORY, history.slice(0, 200));
 
-    if (supabaseClient && currentUser) {
+    if (supabaseClient && currentUser.isCloud) {
       const { error } = await supabaseClient.from('typing_records').insert({
         user_id: currentUser.id,
         language: entry.language,
@@ -292,7 +457,8 @@
   }
 
   async function getHistory(langFilter) {
-    if (supabaseClient && currentUser) {
+    if (!currentUser) return [];
+    if (supabaseClient && currentUser.isCloud) {
       let query = supabaseClient
         .from('typing_records')
         .select('*')
@@ -344,26 +510,27 @@
     const isEn = language === 'en';
     const speedKey = isEn ? 'wpm' : 'cpm';
 
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
       const { data, error } = await supabaseClient
         .from('typing_records')
-        .select('wpm, cpm, accuracy, mode, duration_seconds, created_at, user_id, profiles(display_name)')
+        .select('wpm, cpm, accuracy, mode, duration_seconds, created_at, user_id, profiles(display_name, class_name)')
         .eq('language', language)
-        .limit(200);
+        .limit(250);
 
       if (!error && data) {
         const byUser = new Map();
         data.forEach((r) => {
           const uid = r.user_id;
-          const name = (r.profiles && r.profiles.display_name) || '匿名選手';
+          const pName = (r.profiles && r.profiles.display_name) || '匿名選手';
+          const pClass = (r.profiles && r.profiles.class_name) ? ` (${r.profiles.class_name})` : '';
           const cur = byUser.get(uid) || {
-            displayName: name,
+            displayName: pName + pClass,
             wpm: 0,
             cpm: 0,
             accuracy: 0,
             sessions: 0,
             createdAt: r.created_at,
-            isYou: currentUser ? uid === currentUser.id : false,
+            isYou: uid === currentUser.id,
           };
           cur.sessions += 1;
           const acc = Number(r.accuracy);
@@ -400,7 +567,7 @@
     const list = (DEMO_LEADERBOARD[language] || []).map((x) => Object.assign({}, x, { isYou: false }));
     const localRows = readJson(LS_KEYS.HISTORY, []).filter((r) => r.language === language);
 
-    if (localRows.length > 0) {
+    if (localRows.length > 0 && currentUser) {
       const qualified = localRows.filter((r) => r.accuracy >= 80 && r.antiCheatPassed !== false);
       let picked = null;
       if (board === 'speed' && qualified.length > 0) {
@@ -413,7 +580,7 @@
 
       if (picked) {
         list.push({
-          displayName: getLocalNickname(),
+          displayName: currentUser.displayName,
           wpm: picked.wpm,
           cpm: picked.cpm,
           accuracy: picked.accuracy,
@@ -432,19 +599,22 @@
     return list;
   }
 
-  // ======================== 第二階段：教師出題與 6 位數課堂代碼 ========================
+  // ======================== 教師／管理員出題與課堂代碼 ========================
   function generateSixDigitCode() {
     return String(Math.floor(100000 + Math.random() * 900000));
   }
 
   async function createAssignment(payload) {
+    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) {
+      throw new Error('僅老師或管理員可建立測評任務');
+    }
+
     const code = generateSixDigitCode();
     const expiresAt = payload.validDays > 0
       ? new Date(Date.now() + payload.validDays * 86400000).toISOString()
       : null;
 
-    if (supabaseClient) {
-      if (!currentUser) throw new Error('請先登入教師帳號才能發佈雲端測評任務');
+    if (supabaseClient && currentUser.isCloud) {
       const { data, error } = await supabaseClient
         .from('assignments')
         .insert({
@@ -467,10 +637,10 @@
       return data;
     }
 
-    // 本機離線預覽模式
     const list = readJson(LS_KEYS.ASSIGNMENTS, []);
     const row = {
       id: 'local-asgn-' + Date.now(),
+      teacher_id: currentUser.id,
       code,
       title: payload.title.trim(),
       class_name: (payload.className || '一般班級').trim(),
@@ -491,8 +661,11 @@
   }
 
   async function listTeacherAssignments() {
-    if (supabaseClient) {
-      if (!currentUser) return [];
+    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) {
+      return [];
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
       const { data: assignments, error } = await supabaseClient
         .from('assignments')
         .select('*')
@@ -522,13 +695,11 @@
   function enrichAssignmentStats(a, allSubs, allLeaves) {
     const subs = allSubs.filter((s) => String(s.assignment_id) === String(a.id));
     const leaves = allLeaves.filter((l) => String(l.assignment_id) === String(a.id));
-    const isEn = a.language === 'en';
-    const speedKey = isEn ? 'wpm' : 'cpm';
+    const speedKey = a.language === 'en' ? 'wpm' : 'cpm';
 
-    // 依學生取最高成績（與校內平臺「多次嘗試取最高分」一致）
     const bestByStudent = new Map();
     subs.forEach((s) => {
-      const key = s.student_name.toLowerCase();
+      const key = (s.student_user_id || s.student_name || '').toLowerCase();
       const prev = bestByStudent.get(key);
       if (!prev || s[speedKey] > prev[speedKey] || (s[speedKey] === prev[speedKey] && Number(s.accuracy) > Number(prev.accuracy))) {
         bestByStudent.set(key, s);
@@ -553,23 +724,18 @@
   }
 
   async function toggleAssignmentActive(id, isActive) {
-    if (supabaseClient) {
-      const { error } = await supabaseClient
-        .from('assignments')
-        .update({ is_active: isActive })
-        .eq('id', id);
+    if (supabaseClient && currentUser && currentUser.isCloud) {
+      const { error } = await supabaseClient.from('assignments').update({ is_active: isActive }).eq('id', id);
       if (error) throw error;
       return;
     }
     const list = readJson(LS_KEYS.ASSIGNMENTS, []);
-    list.forEach((a) => {
-      if (String(a.id) === String(id)) a.is_active = isActive;
-    });
+    list.forEach((a) => { if (String(a.id) === String(id)) a.is_active = isActive; });
     writeJson(LS_KEYS.ASSIGNMENTS, list);
   }
 
   async function deleteAssignment(id) {
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
       const { error } = await supabaseClient.from('assignments').delete().eq('id', id);
       if (error) throw error;
       return;
@@ -580,7 +746,7 @@
   }
 
   async function deleteSubmission(submissionId) {
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
       const { error } = await supabaseClient.from('assignment_submissions').delete().eq('id', submissionId);
       if (error) throw error;
       return;
@@ -592,7 +758,7 @@
     const cleanName = (studentName || '').trim();
     if (!cleanName) throw new Error('請輸入請假學生姓名');
 
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
       const { error } = await supabaseClient.from('assignment_leaves').insert({
         assignment_id: assignmentId,
         student_name: cleanName,
@@ -616,7 +782,7 @@
   }
 
   async function removeLeaveStudent(leaveId) {
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
       const { error } = await supabaseClient.from('assignment_leaves').delete().eq('id', leaveId);
       if (error) throw error;
       return;
@@ -624,17 +790,15 @@
     writeJson(LS_KEYS.LEAVES, readJson(LS_KEYS.LEAVES, []).filter((l) => String(l.id) !== String(leaveId)));
   }
 
-  /**
-   * 學生以 6 位數代碼領取測評任務（雲端走安全 RPC，本機走 localStorage 模擬）
-   */
   async function lookupAssignmentByCode(code, studentName) {
+    if (!currentUser) return { ok: false, error: '請先登入帳號' };
     const cleanCode = String(code || '').trim();
-    const cleanName = String(studentName || '').trim();
+    const cleanName = String(studentName || currentUser.displayName || '').trim();
     if (!/^[0-9]{6}$/.test(cleanCode)) {
       return { ok: false, error: '請輸入 6 位數字課堂代碼' };
     }
 
-    if (supabaseClient) {
+    if (supabaseClient && currentUser.isCloud) {
       const { data, error } = await supabaseClient.rpc('get_assignment_by_code', {
         p_code: cleanCode,
         p_student_name: cleanName || null,
@@ -646,34 +810,30 @@
     const assignments = readJson(LS_KEYS.ASSIGNMENTS, []);
     const found = assignments.find((a) => a.code === cleanCode);
     if (!found || !found.is_active) {
-      return { ok: false, error: '找不到此課堂代碼或任務已關閉（本機可試用示範代碼 123456）' };
+      return { ok: false, error: '找不到此課堂代碼或任務已關閉（示範代碼：123456）' };
     }
 
     const leaves = readJson(LS_KEYS.LEAVES, []);
-    const makeupAllowed = cleanName
-      ? leaves.some((l) => String(l.assignment_id) === String(found.id) && l.student_name.toLowerCase() === cleanName.toLowerCase())
-      : false;
-
+    const makeupAllowed = leaves.some(
+      (l) => String(l.assignment_id) === String(found.id) && l.student_name.toLowerCase() === cleanName.toLowerCase()
+    );
     const expired = found.expires_at && Date.now() > new Date(found.expires_at).getTime();
     if (expired && !makeupAllowed) {
       return { ok: false, error: '此測評任務已過期（若為請假學生請聯繫老師登記補測）' };
     }
 
     const subs = readJson(LS_KEYS.SUBMISSIONS, []);
-    const attemptsUsed = cleanName
-      ? subs.filter((s) => String(s.assignment_id) === String(found.id) && s.student_name.toLowerCase() === cleanName.toLowerCase()).length
-      : 0;
+    const attemptsUsed = subs.filter(
+      (s) => String(s.assignment_id) === String(found.id) &&
+        (s.student_user_id === currentUser.id || s.student_name.toLowerCase() === cleanName.toLowerCase())
+    ).length;
 
-    return {
-      ok: true,
-      assignment: found,
-      attempts_used: attemptsUsed,
-      makeup_allowed: makeupAllowed,
-    };
+    return { ok: true, assignment: found, attempts_used: attemptsUsed, makeup_allowed: makeupAllowed };
   }
 
   async function submitAssignmentAttempt(payload) {
-    if (supabaseClient) {
+    if (!currentUser) return { ok: false, error: '請先登入帳號' };
+    if (supabaseClient && currentUser.isCloud) {
       const { data, error } = await supabaseClient.rpc('submit_assignment_attempt', {
         p_code: payload.code,
         p_student_name: payload.studentName,
@@ -705,6 +865,7 @@
     const row = {
       id: 'local-sub-' + Date.now(),
       assignment_id: asgn.id,
+      student_user_id: currentUser.id,
       student_name: payload.studentName.trim(),
       student_no: (payload.studentNo || '').trim(),
       attempt_number: lookup.attempts_used + 1,
@@ -725,34 +886,19 @@
     return { ok: true, submission_id: row.id, attempt_number: row.attempt_number, grade: g.grade };
   }
 
-  /**
-   * 匯出 Excel 相容 CSV（內含 UTF-8 BOM \uFEFF，Windows Excel 開啟不亂碼）
-   */
   function exportSubmissionsCsv(assignment) {
     const subs = assignment.submissions || [];
     const isEn = assignment.language === 'en';
     const headers = ['班級', '任務名稱', '課堂代碼', '座號/學號', '學生姓名', '第幾次', '等第', isEn ? '速度(WPM)' : '速度(字/分)', '準確率(%)', '正確字數', '錯字數', '漏字數', '耗時(秒)', '輸入檢核', '驗證編號', '提交時間'];
-
     const csvEscape = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const rows = [headers.map(csvEscape).join(',')];
 
     subs.forEach((s) => {
       rows.push([
-        assignment.class_name,
-        assignment.title,
-        assignment.code,
-        s.student_no || '',
-        s.student_name,
-        s.attempt_number,
-        s.grade,
-        isEn ? s.wpm : s.cpm,
-        s.accuracy,
-        s.correct_chars,
-        s.error_chars,
-        s.missing_chars || 0,
-        s.duration_seconds,
-        s.anti_cheat_passed ? '通過' : '曾觸發防作弊攔截',
-        s.verify_code || '',
+        assignment.class_name, assignment.title, assignment.code, s.student_no || '',
+        s.student_name, s.attempt_number, s.grade, isEn ? s.wpm : s.cpm, s.accuracy,
+        s.correct_chars, s.error_chars, s.missing_chars || 0, s.duration_seconds,
+        s.anti_cheat_passed ? '通過' : '曾觸發防作弊攔截', s.verify_code || '',
         new Date(s.created_at).toLocaleString('zh-Hant'),
       ].map(csvEscape).join(','));
     });
@@ -766,7 +912,6 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
-  // ======================== 自訂文章與偏好 ========================
   function saveCustomText(item) {
     const list = readJson(LS_KEYS.CUSTOM_TEXTS, []);
     const saved = {
@@ -809,11 +954,16 @@
     init,
     isCloudEnabled,
     getCloudInitError,
+    isLoggedIn,
     getUser,
-    setLocalNickname,
+    getRoleLabel,
+    demoLogin,
     signIn,
     signUp,
     signOut,
+    updateOwnProfile,
+    listAllProfiles,
+    adminUpdateUser,
     saveRecord,
     getHistory,
     clearLocalHistory,

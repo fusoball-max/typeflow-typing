@@ -46,20 +46,40 @@
     pickerCollapsed: false,
     activeAssignment: null, // { assignment, studentName, studentNo, attemptsUsed }
     teacherAssignmentsCache: [],
+    adminUsersCache: [],
     detailAssignmentId: null,
-    authMode: 'signin',
+    gateMode: 'signin', // 'signin' | 'signup'
     prefs: Storage.getPrefs(),
   };
 
   // ======================== DOM 參照 ========================
   const dom = {
+    authGateScreen: document.getElementById('authGateScreen'),
+    gateCloudError: document.getElementById('gateCloudError'),
+    gateCloudAuthBox: document.getElementById('gateCloudAuthBox'),
+    gateAuthTabs: document.getElementById('gateAuthTabs'),
+    gateAuthForm: document.getElementById('gateAuthForm'),
+    gateEmailInput: document.getElementById('gateEmailInput'),
+    gatePasswordInput: document.getElementById('gatePasswordInput'),
+    gateSignupFields: document.getElementById('gateSignupFields'),
+    gateDisplayNameInput: document.getElementById('gateDisplayNameInput'),
+    gateClassInput: document.getElementById('gateClassInput'),
+    gateStudentNoInput: document.getElementById('gateStudentNoInput'),
+    gateAuthMessage: document.getElementById('gateAuthMessage'),
+    gateAuthSubmitBtn: document.getElementById('gateAuthSubmitBtn'),
+    gateOfflineDemoBox: document.getElementById('gateOfflineDemoBox'),
+
+    appShell: document.getElementById('appShell'),
     navTabs: document.querySelectorAll('.nav-tab'),
+    navTeacherTab: document.getElementById('navTeacherTab'),
+    navAdminTab: document.getElementById('navAdminTab'),
     views: {
       practice: document.getElementById('view-practice'),
       classroom: document.getElementById('view-classroom'),
       history: document.getElementById('view-history'),
       leaderboard: document.getElementById('view-leaderboard'),
       teacher: document.getElementById('view-teacher'),
+      admin: document.getElementById('view-admin'),
     },
     brandHome: document.getElementById('brandHome'),
     fontDownBtn: document.getElementById('fontDownBtn'),
@@ -72,6 +92,7 @@
     themeIcon: document.getElementById('themeIcon'),
     authOpenBtn: document.getElementById('authOpenBtn'),
     backendStatusDot: document.getElementById('backendStatusDot'),
+    topbarRoleBadge: document.getElementById('topbarRoleBadge'),
     accountLabel: document.getElementById('accountLabel'),
 
     activeAssignmentBanner: document.getElementById('activeAssignmentBanner'),
@@ -166,22 +187,16 @@
     closeCustomModal: document.getElementById('closeCustomModal'),
     cancelCustomModal: document.getElementById('cancelCustomModal'),
 
-    // Auth Modal
+    // Profile Modal
     authModal: document.getElementById('authModal'),
     closeAuthModal: document.getElementById('closeAuthModal'),
-    localModeNotice: document.getElementById('localModeNotice'),
-    localProfileForm: document.getElementById('localProfileForm'),
-    localNicknameInput: document.getElementById('localNicknameInput'),
-    supabaseAuthForm: document.getElementById('supabaseAuthForm'),
-    authEmailInput: document.getElementById('authEmailInput'),
-    authPasswordInput: document.getElementById('authPasswordInput'),
-    authDisplayNameField: document.getElementById('authDisplayNameField'),
-    authDisplayNameInput: document.getElementById('authDisplayNameInput'),
-    authMessage: document.getElementById('authMessage'),
-    toggleAuthModeBtn: document.getElementById('toggleAuthModeBtn'),
-    authSubmitBtn: document.getElementById('authSubmitBtn'),
-    supabaseLoggedInBox: document.getElementById('supabaseLoggedInBox'),
+    profileRoleBadge: document.getElementById('profileRoleBadge'),
     loggedInEmail: document.getElementById('loggedInEmail'),
+    profileUpdateForm: document.getElementById('profileUpdateForm'),
+    profileDisplayNameInput: document.getElementById('profileDisplayNameInput'),
+    profileClassInput: document.getElementById('profileClassInput'),
+    profileStudentNoInput: document.getElementById('profileStudentNoInput'),
+    profileUpdateMessage: document.getElementById('profileUpdateMessage'),
     logoutBtn: document.getElementById('logoutBtn'),
 
     // History & Leaderboard
@@ -257,6 +272,17 @@
     leaveStudentNameInput: document.getElementById('leaveStudentNameInput'),
     leaveReasonInput: document.getElementById('leaveReasonInput'),
     detailLeavesList: document.getElementById('detailLeavesList'),
+
+    // Admin Console
+    adminSearchInput: document.getElementById('adminSearchInput'),
+    adminRoleFilter: document.getElementById('adminRoleFilter'),
+    adminRefreshBtn: document.getElementById('adminRefreshBtn'),
+    aStatTotal: document.getElementById('aStatTotal'),
+    aStatAdmins: document.getElementById('aStatAdmins'),
+    aStatTeachers: document.getElementById('aStatTeachers'),
+    aStatStudents: document.getElementById('aStatStudents'),
+    adminUsersTableBody: document.getElementById('adminUsersTableBody'),
+    adminUsersEmpty: document.getElementById('adminUsersEmpty'),
   };
 
   // ======================== 工具函式 ========================
@@ -320,18 +346,87 @@
     Keyboard.render(dom.virtualKeyboard);
   }
 
+  function getRoleEmoji(role) {
+    if (role === 'admin') return '👑';
+    if (role === 'teacher') return '👩‍🏫';
+    return '🎒';
+  }
+
   function updateAccountUI() {
     const user = Storage.getUser();
     const isCloud = Storage.isCloudEnabled();
+    if (!user) return;
+
     dom.accountLabel.textContent = user.displayName;
     dom.backendStatusDot.classList.toggle('cloud', isCloud && user.isCloud);
 
+    const roleLabel = Storage.getRoleLabel(user.role);
+    dom.topbarRoleBadge.textContent = `${getRoleEmoji(user.role)} ${roleLabel}`;
+    dom.topbarRoleBadge.className = `role-mini-badge role-${user.role}`;
+
+    // 依角色顯示或隱藏專屬導覽頁籤
+    dom.navTeacherTab.classList.toggle('hidden', user.role !== 'teacher' && user.role !== 'admin');
+    dom.navAdminTab.classList.toggle('hidden', user.role !== 'admin');
+
+    // 自動帶入學生課堂作答姓名與座號
+    if (dom.joinStudentNameInput && !dom.joinStudentNameInput.value) {
+      dom.joinStudentNameInput.value = user.displayName || '';
+    }
+    if (dom.joinStudentNoInput && !dom.joinStudentNoInput.value && user.studentNo) {
+      dom.joinStudentNoInput.value = user.studentNo;
+    }
+
     if (isCloud) {
-      dom.historyStorageHint.textContent = user.isCloud
-        ? '已連線至 Supabase 雲端資料庫，練習紀錄會自動跨裝置同步。'
-        : '已連線至 Supabase；登入帳號後即可啟用個人紀錄雲端同步。';
+      dom.historyStorageHint.textContent = '已連線至 Supabase 雲端資料庫，個人練習紀錄會自動跨裝置同步。';
       dom.leaderboardSourceHint.textContent = '顯示來自 Supabase PostgreSQL 資料庫的全站即時排行榜（速度榜需準確率 ≥ 80%）。';
-      dom.classroomModeTip.innerHTML = '☁️ <strong>已連線 Supabase 雲端收卷</strong>：輸入老師發佈的 6 位數代碼與姓名，完成後成績將即時安全送達教師後台。';
+      dom.classroomModeTip.innerHTML = '☁️ <strong>已連線 Supabase 雲端收卷</strong>：輸入老師發佈的 6 位數代碼，系統會自動帶入你的帳號姓名與座號並安全交卷。';
+    }
+  }
+
+  function showAuthGate() {
+    stopTimer();
+    dom.appShell.classList.add('hidden');
+    dom.authGateScreen.classList.remove('hidden');
+
+    const isCloud = Storage.isCloudEnabled();
+    const err = Storage.getCloudInitError();
+    dom.gateCloudError.classList.toggle('hidden', !err);
+    if (err) {
+      dom.gateCloudError.textContent = `⚠️ Supabase 連線提示：${err}`;
+    }
+
+    dom.gateCloudAuthBox.classList.toggle('hidden', !isCloud);
+    dom.gateOfflineDemoBox.classList.toggle('hidden', isCloud);
+    dom.gateAuthMessage.classList.add('hidden');
+  }
+
+  function enterAuthenticatedApp() {
+    const user = Storage.getUser();
+    if (!user) {
+      showAuthGate();
+      return;
+    }
+
+    dom.authGateScreen.classList.add('hidden');
+    dom.appShell.classList.remove('hidden');
+
+    updateAccountUI();
+    renderCategories();
+    loadPassage(false);
+
+    // 決定登入後的初始畫面：若有 ?code=123456 優先進課堂代碼，否則依角色進入主工作區
+    const urlCode = new URLSearchParams(window.location.search).get('code');
+    if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
+      dom.joinCodeInput.value = urlCode.trim();
+      dom.joinStudentNameInput.value = user.displayName || '';
+      dom.joinStudentNoInput.value = user.studentNo || '';
+      switchView('classroom');
+    } else if (user.role === 'admin') {
+      switchView('admin');
+    } else if (user.role === 'teacher') {
+      switchView('teacher');
+    } else {
+      switchView('practice');
     }
   }
 
@@ -824,7 +919,7 @@
     const preset = state.activeAssignment ? state.activeAssignment.assignment.grade_preset : 'standard';
     let gradeObj = Engine.calculateGrade(state.lang, mainSpeed, metrics.accuracy, preset);
     const antiReport = state.antiCheat.getReport();
-    const user = Storage.getUser();
+    const user = Storage.getUser() || { displayName: '訪客' };
     const displayName = state.activeAssignment ? state.activeAssignment.studentName : user.displayName;
     const createdAt = new Date().toISOString();
 
@@ -1314,24 +1409,17 @@
   async function renderTeacherView() {
     const isCloud = Storage.isCloudEnabled();
     const user = Storage.getUser();
+    if (!user || (user.role !== 'teacher' && user.role !== 'admin')) return;
 
-    dom.tStatStorageMode.textContent = isCloud ? (user.isCloud ? 'Supabase 雲端' : '待登入') : '本機預覽';
+    dom.tStatStorageMode.textContent = isCloud ? 'Supabase 雲端' : '本機預覽';
     dom.teacherBackendHint.textContent = isCloud
-      ? '已連結 Supabase 雲端資料庫：學生透過公網輸入 6 位數代碼交卷後會即時顯示於下方。'
-      : '目前為本機預覽模式（已內建示範代碼 123456）；在 js/config.js 填入 Supabase 金鑰後即刻升級為公網跨裝置收卷。';
+      ? (user.role === 'admin'
+        ? '管理員視角：可檢視並管理全校所有老師發佈的測評任務與學生繳交紀錄。'
+        : '已連結 Supabase 雲端資料庫：學生透過公網輸入 6 位數代碼交卷後會即時顯示於下方。')
+      : '目前為本機預覽模式（已內建示範代碼 123456）。';
 
-    const needLogin = isCloud && !user.isCloud;
-    dom.teacherLoginNotice.classList.toggle('hidden', !needLogin);
-    dom.openCreateAssignmentBtn.disabled = needLogin;
-
-    if (needLogin) {
-      dom.tStatAssignments.textContent = '0';
-      dom.tStatActive.textContent = '0';
-      dom.tStatSubmissions.textContent = '0';
-      dom.teacherAssignmentList.innerHTML = '';
-      dom.teacherEmptyState.classList.add('hidden');
-      return;
-    }
+    dom.teacherLoginNotice.classList.add('hidden');
+    dom.openCreateAssignmentBtn.disabled = false;
 
     try {
       const list = await Storage.listTeacherAssignments();
@@ -1477,7 +1565,87 @@
     dom.assignmentDetailModal.classList.remove('hidden');
   }
 
+  // ======================== 管理員帳號與權限後台 ========================
+  async function renderAdminView() {
+    const user = Storage.getUser();
+    if (!user || user.role !== 'admin') return;
+
+    try {
+      const list = await Storage.listAllProfiles();
+      state.adminUsersCache = list;
+
+      dom.aStatTotal.textContent = String(list.length);
+      dom.aStatAdmins.textContent = String(list.filter((u) => u.role === 'admin').length);
+      dom.aStatTeachers.textContent = String(list.filter((u) => u.role === 'teacher').length);
+      dom.aStatStudents.textContent = String(list.filter((u) => u.role === 'student').length);
+
+      filterAndPaintAdminTable();
+    } catch (err) {
+      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="6">載入帳號失敗：${escapeHtml(err.message || '請確認已在 Supabase 執行新版 schema.sql')}</td></tr>`;
+    }
+  }
+
+  function filterAndPaintAdminTable() {
+    const me = Storage.getUser();
+    const q = (dom.adminSearchInput.value || '').trim().toLowerCase();
+    const roleFilter = dom.adminRoleFilter.value;
+
+    const filtered = state.adminUsersCache.filter((u) => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (!q) return true;
+      const hay = `${u.display_name || ''} ${u.email || ''} ${u.class_name || ''} ${u.student_no || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    dom.adminUsersEmpty.classList.toggle('hidden', filtered.length > 0);
+    dom.adminUsersTableBody.innerHTML = filtered
+      .map((u) => {
+        const isSelf = me && String(u.id) === String(me.id);
+        const active = u.is_active !== false;
+        const statusChip = active
+          ? '<span class="grade-chip green">啟用中</span>'
+          : '<span class="grade-chip danger">已停用</span>';
+        const selfTag = isSelf ? '<span class="pill-tag you">目前帳號</span>' : '';
+
+        return `
+          <tr data-user-id="${escapeHtml(u.id)}">
+            <td>
+              <strong>${escapeHtml(u.display_name || '未命名')}</strong>${selfTag}
+              <span class="user-sub-email">${escapeHtml(u.email || u.id)}</span>
+            </td>
+            <td>
+              <select class="select-input compact-select" data-field="role" ${isSelf ? 'disabled' : ''}>
+                <option value="student" ${u.role === 'student' ? 'selected' : ''}>🎒 學生</option>
+                <option value="teacher" ${u.role === 'teacher' ? 'selected' : ''}>👩‍🏫 老師</option>
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>👑 管理員</option>
+              </select>
+            </td>
+            <td><input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(u.class_name || '')}" placeholder="如 P3A" maxlength="24" /></td>
+            <td><input type="text" class="admin-inline-input narrow" data-field="studentNo" value="${escapeHtml(u.student_no || '')}" placeholder="座號" maxlength="16" /></td>
+            <td>${statusChip}</td>
+            <td>
+              <div class="admin-row-actions">
+                <button type="button" class="ghost-btn accent-ghost tiny-btn" data-admin-act="save">儲存</button>
+                ${isSelf ? '' : `<button type="button" class="ghost-btn ${active ? 'danger-ghost' : ''} tiny-btn" data-admin-act="toggle" data-active="${active ? '1' : '0'}">${active ? '停用' : '啟用'}</button>`}
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
   function switchView(viewName) {
+    const user = Storage.getUser();
+    if (!user) {
+      showAuthGate();
+      return;
+    }
+
+    // 嚴格檢查前端角色路由權限
+    if (viewName === 'admin' && user.role !== 'admin') viewName = 'practice';
+    if (viewName === 'teacher' && user.role !== 'teacher' && user.role !== 'admin') viewName = 'practice';
+
     state.view = viewName;
     dom.navTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.view === viewName));
     Object.keys(dom.views).forEach((key) => dom.views[key].classList.toggle('active', key === viewName));
@@ -1485,8 +1653,11 @@
     if (viewName === 'history') renderHistoryView();
     else if (viewName === 'leaderboard') renderLeaderboardView();
     else if (viewName === 'teacher') renderTeacherView();
+    else if (viewName === 'admin') renderAdminView();
     else if (viewName === 'classroom') {
       dom.joinClassroomMessage.classList.add('hidden');
+      dom.joinStudentNameInput.value = user.displayName || '';
+      if (user.studentNo) dom.joinStudentNoInput.value = user.studentNo;
       window.setTimeout(() => dom.joinCodeInput.focus(), 40);
     } else showWarmupIfNeeded();
   }
@@ -1612,8 +1783,6 @@
     if (!state.lastCertPayload) return;
     const nameInput = dom.certNameInput.value.trim();
     if (nameInput) {
-      Storage.setLocalNickname(nameInput);
-      updateAccountUI();
       state.lastCertPayload.displayName = nameInput;
     }
     Engine.downloadCertificate(state.lastCertPayload);
@@ -1664,24 +1833,74 @@
     loadPassage(false, saved);
   });
 
-  // 帳號彈窗
-  function openAuthModal() {
-    const isCloud = Storage.isCloudEnabled();
-    const user = Storage.getUser();
-    dom.localModeNotice.classList.toggle('hidden', isCloud);
-    dom.localProfileForm.classList.toggle('hidden', isCloud);
-    dom.supabaseAuthForm.classList.toggle('hidden', !isCloud || user.isCloud);
-    dom.supabaseLoggedInBox.classList.toggle('hidden', !isCloud || !user.isCloud);
-    if (!isCloud) {
-      const initErr = Storage.getCloudInitError();
-      if (initErr) {
-        dom.localModeNotice.innerHTML = `<strong>Supabase 連線失敗（目前暫時退回本機模式）</strong><p>原因：${escapeHtml(initErr)}</p>`;
+  // ======================== 首頁強制登入閘門事件 ========================
+  dom.gateAuthTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.gateMode = btn.dataset.gateMode;
+    const isSignup = state.gateMode === 'signup';
+    dom.gateAuthTabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    dom.gateSignupFields.classList.toggle('hidden', !isSignup);
+    dom.gateDisplayNameInput.required = isSignup;
+    dom.gateAuthSubmitBtn.textContent = isSignup ? '建立帳號並加入 →' : '登入進入平臺 →';
+    dom.gateAuthMessage.classList.add('hidden');
+  });
+
+  dom.gateAuthForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    dom.gateAuthMessage.classList.remove('hidden');
+    dom.gateAuthMessage.textContent = state.gateMode === 'signup' ? '正在建立帳號...' : '正在驗證登入...';
+    dom.gateAuthSubmitBtn.disabled = true;
+
+    try {
+      const email = dom.gateEmailInput.value.trim();
+      const password = dom.gatePasswordInput.value;
+
+      if (state.gateMode === 'signup') {
+        const res = await Storage.signUp(
+          email,
+          password,
+          dom.gateDisplayNameInput.value,
+          dom.gateClassInput.value,
+          dom.gateStudentNoInput.value
+        );
+        if (res.signedIn) {
+          enterAuthenticatedApp();
+        } else {
+          dom.gateAuthMessage.textContent = '✅ 註冊成功！請到信箱點擊驗證連結後，再切回「帳號登入」進入平臺。';
+        }
+      } else {
+        await Storage.signIn(email, password);
+        enterAuthenticatedApp();
       }
-      dom.localNicknameInput.value = user.displayName === '訪客（本機）' ? '' : user.displayName;
-    } else if (user.isCloud) {
-      dom.loggedInEmail.textContent = user.email;
+    } catch (err) {
+      dom.gateAuthMessage.textContent = '❌ ' + (err.message || '帳號或密碼錯誤，請再試一次');
+    } finally {
+      dom.gateAuthSubmitBtn.disabled = false;
     }
-    dom.authMessage.classList.add('hidden');
+  });
+
+  dom.gateOfflineDemoBox.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-demo-role]');
+    if (!btn) return;
+    try {
+      Storage.demoLogin(btn.dataset.demoRole);
+      enterAuthenticatedApp();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  // ======================== 個人資料與登出彈窗 ========================
+  function openAuthModal() {
+    const user = Storage.getUser();
+    if (!user) return;
+    dom.profileRoleBadge.textContent = `目前角色：${getRoleEmoji(user.role)} ${Storage.getRoleLabel(user.role)}`;
+    dom.loggedInEmail.textContent = user.email || user.displayName;
+    dom.profileDisplayNameInput.value = user.displayName || '';
+    dom.profileClassInput.value = user.className || '';
+    dom.profileStudentNoInput.value = user.studentNo || '';
+    dom.profileUpdateMessage.classList.add('hidden');
     dom.authModal.classList.remove('hidden');
   }
 
@@ -1693,51 +1912,74 @@
   dom.authOpenBtn.addEventListener('click', openAuthModal);
   dom.closeAuthModal.addEventListener('click', closeAuthModal);
 
-  dom.localProfileForm.addEventListener('submit', (e) => {
+  dom.profileUpdateForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    Storage.setLocalNickname(dom.localNicknameInput.value);
-    updateAccountUI();
-    closeAuthModal();
-    if (state.view === 'leaderboard') renderLeaderboardView();
-  });
-
-  dom.toggleAuthModeBtn.addEventListener('click', () => {
-    state.authMode = state.authMode === 'signin' ? 'signup' : 'signin';
-    const isSignup = state.authMode === 'signup';
-    dom.authDisplayNameField.classList.toggle('hidden', !isSignup);
-    dom.authSubmitBtn.textContent = isSignup ? '註冊帳號' : '登入';
-    dom.toggleAuthModeBtn.textContent = isSignup ? '已有帳號？改為登入' : '切換為註冊新帳號';
-    dom.authMessage.classList.add('hidden');
-  });
-
-  dom.supabaseAuthForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    dom.authMessage.classList.remove('hidden');
-    dom.authMessage.textContent = '處理中...';
+    dom.profileUpdateMessage.classList.remove('hidden');
+    dom.profileUpdateMessage.textContent = '正在儲存...';
     try {
-      if (state.authMode === 'signup') {
-        await Storage.signUp(
-          dom.authEmailInput.value.trim(),
-          dom.authPasswordInput.value,
-          dom.authDisplayNameInput.value
-        );
-        dom.authMessage.textContent = '註冊成功！請檢查信箱完成驗證後登入。';
-      } else {
-        await Storage.signIn(dom.authEmailInput.value.trim(), dom.authPasswordInput.value);
-        updateAccountUI();
-        closeAuthModal();
-        if (state.view === 'teacher') renderTeacherView();
-      }
+      await Storage.updateOwnProfile({
+        displayName: dom.profileDisplayNameInput.value,
+        className: dom.profileClassInput.value,
+        studentNo: dom.profileStudentNoInput.value,
+      });
+      updateAccountUI();
+      dom.profileUpdateMessage.textContent = '✅ 個人資料已更新！';
+      window.setTimeout(closeAuthModal, 600);
     } catch (err) {
-      dom.authMessage.textContent = '操作失敗：' + (err.message || '請檢查帳密設定');
+      dom.profileUpdateMessage.textContent = '❌ 儲存失敗：' + (err.message || '請稍後再試');
     }
   });
 
   dom.logoutBtn.addEventListener('click', async () => {
     await Storage.signOut();
-    updateAccountUI();
-    closeAuthModal();
-    if (state.view === 'teacher') renderTeacherView();
+    dom.authModal.classList.add('hidden');
+    state.activeAssignment = null;
+    updateActiveAssignmentBanner();
+    showAuthGate();
+  });
+
+  // ======================== 管理員後台事件 ========================
+  dom.adminRefreshBtn.addEventListener('click', renderAdminView);
+  dom.adminSearchInput.addEventListener('input', filterAndPaintAdminTable);
+  dom.adminRoleFilter.addEventListener('change', filterAndPaintAdminTable);
+
+  dom.adminUsersTableBody.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-admin-act]');
+    if (!btn) return;
+    const tr = btn.closest('tr[data-user-id]');
+    if (!tr) return;
+
+    const uid = tr.dataset.userId;
+    const roleSel = tr.querySelector('[data-field="role"]');
+    const classInput = tr.querySelector('[data-field="className"]');
+    const noInput = tr.querySelector('[data-field="studentNo"]');
+    const act = btn.dataset.adminAct;
+
+    const existing = state.adminUsersCache.find((u) => String(u.id) === String(uid));
+    let nextActive = existing ? existing.is_active !== false : true;
+    if (act === 'toggle') {
+      nextActive = btn.dataset.active !== '1';
+      if (!nextActive && !confirm(`確定要停用「${existing ? existing.display_name : uid}」的帳號嗎？停用後該帳號將無法登入。`)) {
+        return;
+      }
+    }
+
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '處理中...';
+    try {
+      await Storage.adminUpdateUser(uid, {
+        role: roleSel ? roleSel.value : (existing ? existing.role : 'student'),
+        className: classInput ? classInput.value : '',
+        studentNo: noInput ? noInput.value : '',
+        isActive: nextActive,
+      });
+      await renderAdminView();
+    } catch (err) {
+      alert('更新失敗：' + (err.message || '請確認權限'));
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
   });
 
   // 課堂代碼事件（學生領題）
@@ -1954,15 +2196,11 @@
   async function bootstrap() {
     applyPrefs();
     await Storage.init();
-    updateAccountUI();
-    renderCategories();
-    loadPassage(false);
 
-    // 若網址帶有 ?code=123456，自動跳轉至學生課堂代碼入口並預填代碼
-    const urlCode = new URLSearchParams(window.location.search).get('code');
-    if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
-      dom.joinCodeInput.value = urlCode.trim();
-      switchView('classroom');
+    if (Storage.isLoggedIn()) {
+      enterAuthenticatedApp();
+    } else {
+      showAuthGate();
     }
   }
 

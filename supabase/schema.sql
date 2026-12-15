@@ -1,18 +1,39 @@
 -- ============================================================================
--- TypeFlow 字流打字 — Supabase (PostgreSQL) 第二階段完整初始化腳本
--- 涵蓋：會員資料、個人練習紀錄、三維排行榜、教師出題、6 位數課堂代碼、
---       學生作業提交、請假補測名單、RLS 權限隔離與安全防作弊 RPC
--- 使用方式：在 Supabase Dashboard -> SQL Editor 貼上並一次執行
+-- TypeFlow 字流打字 — 三角色權限版 Supabase (PostgreSQL) 資料庫腳本
+-- 角色：admin（管理員）/ teacher（老師）/ student（學生）
+-- 支援原地重複執行（不會清除既有資料），並自動確保至少有一位管理員
 -- ============================================================================
 
--- 1. 使用者基本資料表 (對應 auth.users)
+-- 1. 使用者資料表（含三角色與班級座號）
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
+  email text not null default '',
   display_name text not null default '打字練習者',
+  role text not null default 'student' check (role in ('admin', 'teacher', 'student')),
+  class_name text not null default '',
+  student_no text not null default '',
+  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_display_name_len check (char_length(display_name) between 1 and 32)
 );
+
+-- 原地升級既有 profiles 表（若先前已建過表則自動補齊新欄位）
+alter table public.profiles add column if not exists email text not null default '';
+alter table public.profiles add column if not exists role text not null default 'student';
+alter table public.profiles add column if not exists class_name text not null default '';
+alter table public.profiles add column if not exists student_no text not null default '';
+alter table public.profiles add column if not exists is_active boolean not null default true;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'profiles_role_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_role_check check (role in ('admin', 'teacher', 'student'));
+  end if;
+end $$;
 
 -- 2. 個人自由練習成績紀錄表
 create table if not exists public.typing_records (
@@ -60,10 +81,11 @@ create table if not exists public.assignments (
   created_at timestamptz not null default now()
 );
 
--- 5. 學生課堂作業提交紀錄表（公網完全隱藏，僅授課老師可查閱）
+-- 5. 學生課堂作業提交紀錄表
 create table if not exists public.assignment_submissions (
   id bigint generated always as identity primary key,
   assignment_id bigint not null references public.assignments(id) on delete cascade,
+  student_user_id uuid references public.profiles(id) on delete set null,
   student_name text not null check (char_length(student_name) between 1 and 32),
   student_no text not null default '' check (char_length(student_no) <= 20),
   attempt_number integer not null default 1 check (attempt_number >= 1 and attempt_number <= 50),
@@ -80,7 +102,10 @@ create table if not exists public.assignment_submissions (
   created_at timestamptz not null default now()
 );
 
--- 6. 請假補測名單（任務過期後仍允許請假學生補交）
+alter table public.assignment_submissions
+  add column if not exists student_user_id uuid references public.profiles(id) on delete set null;
+
+-- 6. 請假補測名單
 create table if not exists public.assignment_leaves (
   id bigint generated always as identity primary key,
   assignment_id bigint not null references public.assignments(id) on delete cascade,
@@ -93,29 +118,37 @@ create table if not exists public.assignment_leaves (
 -- ============================================================================
 -- 索引 (Indexes)
 -- ============================================================================
-create index if not exists idx_typing_records_user_created
-  on public.typing_records (user_id, created_at desc);
-
-create index if not exists idx_typing_records_leaderboard
-  on public.typing_records (language, mode, wpm desc, accuracy desc);
-
-create index if not exists idx_custom_texts_user_created
-  on public.custom_texts (user_id, created_at desc);
-
-create index if not exists idx_assignments_teacher_created
-  on public.assignments (teacher_id, created_at desc);
-
-create index if not exists idx_assignment_submissions_assignment
-  on public.assignment_submissions (assignment_id, created_at desc);
-
-create index if not exists idx_assignment_submissions_student
-  on public.assignment_submissions (assignment_id, student_name);
-
-create index if not exists idx_assignment_leaves_assignment
-  on public.assignment_leaves (assignment_id, student_name);
+create index if not exists idx_profiles_role on public.profiles (role);
+create index if not exists idx_typing_records_user_created on public.typing_records (user_id, created_at desc);
+create index if not exists idx_typing_records_leaderboard on public.typing_records (language, mode, wpm desc, accuracy desc);
+create index if not exists idx_custom_texts_user_created on public.custom_texts (user_id, created_at desc);
+create index if not exists idx_assignments_teacher_created on public.assignments (teacher_id, created_at desc);
+create index if not exists idx_assignment_submissions_assignment on public.assignment_submissions (assignment_id, created_at desc);
+create index if not exists idx_assignment_submissions_student on public.assignment_submissions (assignment_id, student_name);
+create index if not exists idx_assignment_leaves_assignment on public.assignment_leaves (assignment_id, student_name);
 
 -- ============================================================================
--- Row Level Security (RLS) 安全權限隔離
+-- 角色判定輔助函式（避免 RLS 遞迴，嚴格只讀資料庫 profiles.role，不依賴 user_metadata）
+-- ============================================================================
+create or replace function public.current_user_role()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.role
+  from public.profiles p
+  where p.id = (select auth.uid())
+    and p.is_active = true
+  limit 1;
+$$;
+
+revoke all on function public.current_user_role() from public;
+grant execute on function public.current_user_role() to authenticated;
+
+-- ============================================================================
+-- Row Level Security (RLS) 三角色嚴格權限隔離（匿名訪客不可存取核心資料）
 -- ============================================================================
 alter table public.profiles enable row level security;
 alter table public.typing_records enable row level security;
@@ -124,31 +157,44 @@ alter table public.assignments enable row level security;
 alter table public.assignment_submissions enable row level security;
 alter table public.assignment_leaves enable row level security;
 
--- profiles
+-- profiles：已登入者可讀取基本資料（供排行榜顯示暱稱）；僅本人可改基本資料且不可自改 role/is_active；管理員可改任何人
 drop policy if exists "profiles_select_all" on public.profiles;
-create policy "profiles_select_all"
+drop policy if exists "profiles_select_authenticated" on public.profiles;
+create policy "profiles_select_authenticated"
   on public.profiles for select
-  to anon, authenticated
+  to authenticated
   using (true);
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"
   on public.profiles for insert
   to authenticated
-  with check ((select auth.uid()) = id);
+  with check ((select auth.uid()) = id and role = 'student');
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles for update
   to authenticated
   using ((select auth.uid()) = id)
-  with check ((select auth.uid()) = id);
+  with check (
+    (select auth.uid()) = id
+    and role = (select public.current_user_role())
+    and is_active = true
+  );
 
--- typing_records
+drop policy if exists "profiles_admin_update" on public.profiles;
+create policy "profiles_admin_update"
+  on public.profiles for update
+  to authenticated
+  using ((select public.current_user_role()) = 'admin')
+  with check ((select public.current_user_role()) = 'admin');
+
+-- typing_records：僅已登入使用者可讀取排行榜；僅本人可寫入與刪除
 drop policy if exists "typing_records_select_all" on public.typing_records;
-create policy "typing_records_select_all"
+drop policy if exists "typing_records_select_authenticated" on public.typing_records;
+create policy "typing_records_select_authenticated"
   on public.typing_records for select
-  to anon, authenticated
+  to authenticated
   using (true);
 
 drop policy if exists "typing_records_insert_own" on public.typing_records;
@@ -161,14 +207,14 @@ drop policy if exists "typing_records_delete_own" on public.typing_records;
 create policy "typing_records_delete_own"
   on public.typing_records for delete
   to authenticated
-  using ((select auth.uid()) = user_id);
+  using ((select auth.uid()) = user_id or (select public.current_user_role()) = 'admin');
 
 -- custom_texts
 drop policy if exists "custom_texts_select_visible" on public.custom_texts;
 create policy "custom_texts_select_visible"
   on public.custom_texts for select
-  to anon, authenticated
-  using (is_public = true or (select auth.uid()) = user_id);
+  to authenticated
+  using (is_public = true or (select auth.uid()) = user_id or (select public.current_user_role()) = 'admin');
 
 drop policy if exists "custom_texts_insert_own" on public.custom_texts;
 create policy "custom_texts_insert_own"
@@ -187,44 +233,61 @@ drop policy if exists "custom_texts_delete_own" on public.custom_texts;
 create policy "custom_texts_delete_own"
   on public.custom_texts for delete
   to authenticated
-  using ((select auth.uid()) = user_id);
+  using ((select auth.uid()) = user_id or (select public.current_user_role()) = 'admin');
 
--- assignments：僅建立該任務的老師可直接讀取與管理（學生透過安全 RPC 依 6 位代碼讀取單筆）
+-- assignments：老師僅可管理自己的任務；管理員可檢視與管理全校所有任務；學生不可直接操作
 drop policy if exists "assignments_teacher_select" on public.assignments;
 create policy "assignments_teacher_select"
   on public.assignments for select
   to authenticated
-  using ((select auth.uid()) = teacher_id);
+  using (
+    (select public.current_user_role()) = 'admin'
+    or ((select public.current_user_role()) = 'teacher' and (select auth.uid()) = teacher_id)
+  );
 
 drop policy if exists "assignments_teacher_insert" on public.assignments;
 create policy "assignments_teacher_insert"
   on public.assignments for insert
   to authenticated
-  with check ((select auth.uid()) = teacher_id);
+  with check (
+    (select public.current_user_role()) in ('teacher', 'admin')
+    and (select auth.uid()) = teacher_id
+  );
 
 drop policy if exists "assignments_teacher_update" on public.assignments;
 create policy "assignments_teacher_update"
   on public.assignments for update
   to authenticated
-  using ((select auth.uid()) = teacher_id)
-  with check ((select auth.uid()) = teacher_id);
+  using (
+    (select public.current_user_role()) = 'admin'
+    or ((select public.current_user_role()) = 'teacher' and (select auth.uid()) = teacher_id)
+  )
+  with check (
+    (select public.current_user_role()) = 'admin'
+    or ((select public.current_user_role()) = 'teacher' and (select auth.uid()) = teacher_id)
+  );
 
 drop policy if exists "assignments_teacher_delete" on public.assignments;
 create policy "assignments_teacher_delete"
   on public.assignments for delete
   to authenticated
-  using ((select auth.uid()) = teacher_id);
+  using (
+    (select public.current_user_role()) = 'admin'
+    or ((select public.current_user_role()) = 'teacher' and (select auth.uid()) = teacher_id)
+  );
 
--- assignment_submissions：僅該任務所屬老師可讀／刪除（匿名訪客完全不可直接 SELECT，保護學生個資）
+-- assignment_submissions：老師僅可查閱／刪除自己任務的成績；管理員可看全校；學生不可看他人成績
 drop policy if exists "submissions_teacher_select" on public.assignment_submissions;
 create policy "submissions_teacher_select"
   on public.assignment_submissions for select
   to authenticated
   using (
-    exists (
+    (select public.current_user_role()) = 'admin'
+    or exists (
       select 1 from public.assignments a
       where a.id = assignment_id
         and a.teacher_id = (select auth.uid())
+        and (select public.current_user_role()) = 'teacher'
     )
   );
 
@@ -233,23 +296,27 @@ create policy "submissions_teacher_delete"
   on public.assignment_submissions for delete
   to authenticated
   using (
-    exists (
+    (select public.current_user_role()) = 'admin'
+    or exists (
       select 1 from public.assignments a
       where a.id = assignment_id
         and a.teacher_id = (select auth.uid())
+        and (select public.current_user_role()) = 'teacher'
     )
   );
 
--- assignment_leaves：僅該任務所屬老師可管理請假名單
+-- assignment_leaves：老師管理自己任務的請假名單；管理員可管理全校
 drop policy if exists "leaves_teacher_select" on public.assignment_leaves;
 create policy "leaves_teacher_select"
   on public.assignment_leaves for select
   to authenticated
   using (
-    exists (
+    (select public.current_user_role()) = 'admin'
+    or exists (
       select 1 from public.assignments a
       where a.id = assignment_id
         and a.teacher_id = (select auth.uid())
+        and (select public.current_user_role()) = 'teacher'
     )
   );
 
@@ -258,10 +325,12 @@ create policy "leaves_teacher_insert"
   on public.assignment_leaves for insert
   to authenticated
   with check (
-    exists (
+    (select public.current_user_role()) = 'admin'
+    or exists (
       select 1 from public.assignments a
       where a.id = assignment_id
         and a.teacher_id = (select auth.uid())
+        and (select public.current_user_role()) = 'teacher'
     )
   );
 
@@ -270,15 +339,17 @@ create policy "leaves_teacher_delete"
   on public.assignment_leaves for delete
   to authenticated
   using (
-    exists (
+    (select public.current_user_role()) = 'admin'
+    or exists (
       select 1 from public.assignments a
       where a.id = assignment_id
         and a.teacher_id = (select auth.uid())
+        and (select public.current_user_role()) = 'teacher'
     )
   );
 
 -- ============================================================================
--- 自動建立 Profile Trigger
+-- 自動建立 Profile Trigger（首位註冊帳號自動成為 admin，其餘預設為 student）
 -- ============================================================================
 create or replace function public.handle_new_user()
 returns trigger
@@ -286,15 +357,25 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_has_admin boolean;
+  v_role text;
 begin
-  insert into public.profiles (id, display_name)
+  select exists(select 1 from public.profiles where role = 'admin') into v_has_admin;
+  v_role := case when v_has_admin then 'student' else 'admin' end;
+
+  insert into public.profiles (id, email, display_name, role, class_name, student_no)
   values (
     new.id,
+    coalesce(new.email, ''),
     coalesce(
       nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
       split_part(new.email, '@', 1),
       '打字練習者'
-    )
+    ),
+    v_role,
+    left(trim(coalesce(new.raw_user_meta_data ->> 'class_name', '')), 32),
+    left(trim(coalesce(new.raw_user_meta_data ->> 'student_no', '')), 16)
   )
   on conflict (id) do nothing;
   return new;
@@ -306,12 +387,24 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- ============================================================================
--- 安全 RPC：學生免註冊透過 6 位數課堂代碼領取題目與提交成績
--- 設計目的：不對公網開放整個資料表 SELECT，避免學生姓名與其他老師任務外洩
--- ============================================================================
+-- 補齊既有帳號的 email，並確保若系統尚無任何 admin，將最早建立的帳號自動升為 admin
+update public.profiles p
+set email = coalesce(u.email, '')
+from auth.users u
+where p.id = u.id and (p.email = '' or p.email is null);
 
--- A. 依 6 位數代碼查詢單筆任務與該生已嘗試次數
+do $$
+begin
+  if not exists (select 1 from public.profiles where role = 'admin') then
+    update public.profiles
+    set role = 'admin'
+    where id = (select id from public.profiles order by created_at asc limit 1);
+  end if;
+end $$;
+
+-- ============================================================================
+-- 安全 RPC：已登入使用者透過 6 位數代碼領題與交卷（不再對 anon 開放）
+-- ============================================================================
 create or replace function public.get_assignment_by_code(
   p_code text,
   p_student_name text default null
@@ -322,6 +415,7 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_uid uuid := (select auth.uid());
   v_code text := trim(coalesce(p_code, ''));
   v_name text := trim(coalesce(p_student_name, ''));
   v_row public.assignments%rowtype;
@@ -330,6 +424,10 @@ declare
   v_expired boolean := false;
   v_not_started boolean := false;
 begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', '請先登入帳號後再領取課堂測評');
+  end if;
+
   if v_code !~ '^[0-9]{6}$' then
     return jsonb_build_object('ok', false, 'error', '請輸入 6 位數字課堂代碼');
   end if;
@@ -350,7 +448,7 @@ begin
     select count(*) into v_attempts
     from public.assignment_submissions
     where assignment_id = v_row.id
-      and lower(student_name) = lower(v_name);
+      and (student_user_id = v_uid or lower(student_name) = lower(v_name));
 
     select exists(
       select 1 from public.assignment_leaves
@@ -389,9 +487,8 @@ end;
 $$;
 
 revoke all on function public.get_assignment_by_code(text, text) from public;
-grant execute on function public.get_assignment_by_code(text, text) to anon, authenticated;
+grant execute on function public.get_assignment_by_code(text, text) to authenticated;
 
--- B. 伺服器端驗證並提交課堂作業成績（內建防過期、防超次、防作弊速度上限與等第重算）
 create or replace function public.submit_assignment_attempt(
   p_code text,
   p_student_name text,
@@ -412,6 +509,7 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_uid uuid := (select auth.uid());
   v_code text := trim(coalesce(p_code, ''));
   v_name text := trim(coalesce(p_student_name, ''));
   v_no text := trim(coalesce(p_student_no, ''));
@@ -422,6 +520,10 @@ declare
   v_grade text;
   v_sub_id bigint;
 begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', '請先登入帳號後再提交成績');
+  end if;
+
   if v_code !~ '^[0-9]{6}$' or char_length(v_name) < 1 or char_length(v_name) > 32 then
     return jsonb_build_object('ok', false, 'error', '課堂代碼或學生姓名格式不正確');
   end if;
@@ -454,13 +556,13 @@ begin
 
   select count(*) into v_attempts
   from public.assignment_submissions
-  where assignment_id = v_row.id and lower(student_name) = lower(v_name);
+  where assignment_id = v_row.id
+    and (student_user_id = v_uid or lower(student_name) = lower(v_name));
 
   if v_attempts >= v_row.max_attempts then
     return jsonb_build_object('ok', false, 'error', '已達本次測評最大作答次數上限');
   end if;
 
-  -- 伺服器端依題目預設標準重新計算等第（防止前端竄改）
   v_speed := case when v_row.language = 'en' then p_wpm else p_cpm end;
   if p_accuracy < 60 then
     v_grade := '待加強';
@@ -477,7 +579,6 @@ begin
     else v_grade := 'C';
     end if;
   else
-    -- standard
     if v_speed >= (case when v_row.language = 'en' then 60 else 50 end) and p_accuracy >= 96 then v_grade := 'S';
     elsif v_speed >= (case when v_row.language = 'en' then 35 else 25 end) and p_accuracy >= 90 then v_grade := 'A';
     elsif v_speed >= (case when v_row.language = 'en' then 20 else 15 end) and p_accuracy >= 80 then v_grade := 'B';
@@ -486,12 +587,12 @@ begin
   end if;
 
   insert into public.assignment_submissions (
-    assignment_id, student_name, student_no, attempt_number,
+    assignment_id, student_user_id, student_name, student_no, attempt_number,
     wpm, cpm, accuracy, correct_chars, error_chars, missing_chars,
     duration_seconds, grade, anti_cheat_passed, verify_code
   )
   values (
-    v_row.id, v_name, v_no, v_attempts + 1,
+    v_row.id, v_uid, v_name, v_no, v_attempts + 1,
     p_wpm, p_cpm, p_accuracy, greatest(0, p_correct_chars), greatest(0, p_error_chars), greatest(0, p_missing_chars),
     p_duration_seconds, v_grade, coalesce(p_anti_cheat_passed, true), left(coalesce(p_verify_code, ''), 32)
   )
@@ -507,4 +608,4 @@ end;
 $$;
 
 revoke all on function public.submit_assignment_attempt(text, text, text, integer, integer, numeric, integer, integer, integer, integer, boolean, text) from public;
-grant execute on function public.submit_assignment_attempt(text, text, text, integer, integer, numeric, integer, integer, integer, integer, boolean, text) to anon, authenticated;
+grant execute on function public.submit_assignment_attempt(text, text, text, integer, integer, numeric, integer, integer, integer, integer, boolean, text) to authenticated;
