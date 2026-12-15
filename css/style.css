@@ -2702,6 +2702,50 @@ button, input, textarea, select {
   margin: 18px 0 16px;
 }
 
+.col-check {
+  width: 38px;
+  text-align: center !important;
+}
+
+.col-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #ff7a29;
+  cursor: pointer;
+}
+
+.bulk-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fff7ed, #e0f2fe);
+  border: 2px solid #fdba74;
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="dark"] .bulk-action-bar {
+  background: rgba(255, 159, 67, 0.14);
+  border-color: rgba(255, 159, 67, 0.45);
+}
+
+.bulk-action-left,
+.bulk-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bulk-action-left strong {
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
 .admin-row-actions {
   display: flex;
   gap: 6px;

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215k" />
-  <link rel="stylesheet" href="css/style.css?v=20261215k" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215l" />
+  <link rel="stylesheet" href="css/style.css?v=20261215l" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -636,12 +636,16 @@
           <div class="section-actions">
             <button type="button" class="primary-btn" id="openSingleCreateUserBtn">+ 單筆建立帳號</button>
             <button type="button" class="ghost-btn accent-ghost" id="openBulkCreateUserBtn">📥 批量匯入帳號</button>
+            <button type="button" class="ghost-btn" id="adminExportUsersBtn">⬇ 匯出名單</button>
             <input type="text" id="adminSearchInput" class="select-input" placeholder="搜尋姓名、帳號或班級..." />
             <select id="adminRoleFilter" class="select-input" aria-label="篩選角色">
               <option value="all">全部角色</option>
               <option value="admin">👑 管理員</option>
               <option value="teacher">👩‍🏫 老師</option>
               <option value="student">🎒 學生</option>
+            </select>
+            <select id="adminClassFilter" class="select-input" aria-label="篩選班級">
+              <option value="all">全部班級</option>
             </select>
             <button type="button" class="ghost-btn" id="adminRefreshBtn">↻ 重新整理</button>
           </div>
@@ -666,10 +670,28 @@
           </div>
         </div>
 
+        <!-- 批量操作工具列（勾選至少 1 個帳號時顯示） -->
+        <div class="bulk-action-bar hidden" id="adminBulkActionBar">
+          <div class="bulk-action-left">
+            <strong id="adminSelectedCount">已勾選 0 個帳號</strong>
+            <button type="button" class="ghost-btn tiny-btn" id="adminClearSelectBtn">取消選取</button>
+          </div>
+          <div class="bulk-action-btns">
+            <button type="button" class="ghost-btn tiny-btn" id="adminBulkClassBtn">🏫 批量改班級（升班）</button>
+            <button type="button" class="ghost-btn tiny-btn" id="adminBulkPwdBtn">🔑 批量重設密碼</button>
+            <button type="button" class="ghost-btn tiny-btn" id="adminBulkEnableBtn">▶ 批量啟用</button>
+            <button type="button" class="ghost-btn tiny-btn" id="adminBulkDisableBtn">⏸ 批量停用</button>
+            <button type="button" class="ghost-btn danger-ghost tiny-btn" id="adminBulkDeleteBtn">🗑️ 批量刪除帳號</button>
+          </div>
+        </div>
+
         <div class="table-card">
           <table class="data-table">
             <thead>
               <tr>
+                <th class="col-check">
+                  <input type="checkbox" id="adminSelectAllCheckbox" aria-label="全選目前篩選結果" />
+                </th>
                 <th>姓名 / 帳號</th>
                 <th>角色權限</th>
                 <th>班級 / 老師任教班級</th>
@@ -1203,12 +1225,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215k"></script>
-  <script src="js/ime-data.js?v=20261215k"></script>
-  <script src="js/texts.js?v=20261215k"></script>
-  <script src="js/engine.js?v=20261215k"></script>
-  <script src="js/storage.js?v=20261215k"></script>
-  <script src="js/keyboard.js?v=20261215k"></script>
-  <script src="js/app.js?v=20261215k"></script>
+  <script src="js/config.js?v=20261215l"></script>
+  <script src="js/ime-data.js?v=20261215l"></script>
+  <script src="js/texts.js?v=20261215l"></script>
+  <script src="js/engine.js?v=20261215l"></script>
+  <script src="js/storage.js?v=20261215l"></script>
+  <script src="js/keyboard.js?v=20261215l"></script>
+  <script src="js/app.js?v=20261215l"></script>
 </body>
 </html>

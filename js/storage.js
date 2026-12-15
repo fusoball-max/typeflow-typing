@@ -481,6 +481,148 @@
     return { ok: true, message: '單機模式已更新密碼' };
   }
 
+  async function callAdminEdgeFunction(bodyObj) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const accessToken = sessionData && sessionData.session && sessionData.session.access_token;
+    if (!accessToken) throw new Error('登入憑證已過期，請重新登入管理員帳號');
+
+    const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
+    const baseUrl = normalizeSupabaseUrl(cfg && cfg.url);
+    const publishableKey = String((cfg && cfg.anonKey) || '').trim();
+
+    let resp;
+    try {
+      resp = await fetch(`${baseUrl}/functions/v1/admin-create-users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: publishableKey,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(bodyObj),
+      });
+    } catch {
+      throw new Error('無法連線至雲端管理服務，請確認管理服務已更新至最新版本');
+    }
+
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && (data.error || data.message)) || `操作失敗（HTTP ${resp.status}）`);
+    }
+    return data;
+  }
+
+  async function adminDeleteUsers(userIds) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('僅管理員可刪除帳號');
+    }
+    const safeIds = (userIds || []).filter((id) => String(id) !== String(currentUser.id));
+    if (safeIds.length === 0) {
+      throw new Error('沒有可刪除的帳號（不可刪除管理員本人）');
+    }
+
+    if (supabaseClient && currentUser.isCloud) {
+      let deletedCount = 0;
+      const failed = [];
+      const chunkSize = 80;
+      for (let i = 0; i < safeIds.length; i += chunkSize) {
+        const chunk = safeIds.slice(i, i + chunkSize);
+        const res = await callAdminEdgeFunction({ action: 'delete_users', userIds: chunk });
+        deletedCount += Number(res.deletedCount || 0);
+        if (Array.isArray(res.failed)) failed.push(...res.failed);
+      }
+      return { ok: true, deletedCount, failedCount: failed.length, failed };
+    }
+
+    const idSet = new Set(safeIds.map(String));
+    const users = readJson(LS_KEYS.LOCAL_USERS, []);
+    const remaining = users.filter((u) => !idSet.has(String(u.id)));
+    const deletedCount = users.length - remaining.length;
+    writeJson(LS_KEYS.LOCAL_USERS, remaining);
+    return { ok: true, deletedCount, failedCount: 0, failed: [] };
+  }
+
+  async function adminBulkResetPassword(userIds, newPassword) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('僅管理員可批量重設密碼');
+    }
+    const pwd = String(newPassword || '').trim();
+    if (pwd.length < 6) throw new Error('新密碼至少需要 6 碼');
+    if (!userIds || userIds.length === 0) throw new Error('請至少勾選一個帳號');
+
+    if (supabaseClient && currentUser.isCloud) {
+      let updatedCount = 0;
+      const failed = [];
+      const chunkSize = 80;
+      for (let i = 0; i < userIds.length; i += chunkSize) {
+        const chunk = userIds.slice(i, i + chunkSize);
+        const res = await callAdminEdgeFunction({ action: 'bulk_reset_password', userIds: chunk, newPassword: pwd });
+        updatedCount += Number(res.updatedCount || 0);
+        if (Array.isArray(res.failed)) failed.push(...res.failed);
+      }
+      return { ok: true, updatedCount, failedCount: failed.length, failed };
+    }
+    return { ok: true, updatedCount: userIds.length, failedCount: 0, failed: [] };
+  }
+
+  async function adminBulkUpdateUsers(userIds, patch) {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('僅管理員可批量更新帳號');
+    }
+    const safeIds = (userIds || []).filter((id) => !(patch.isActive === false && String(id) === String(currentUser.id)));
+    if (safeIds.length === 0) throw new Error('沒有可更新的帳號');
+
+    const updateFields = { updated_at: new Date().toISOString() };
+    if (typeof patch.isActive === 'boolean') updateFields.is_active = patch.isActive;
+    if (typeof patch.className === 'string') updateFields.class_name = patch.className.trim().slice(0, 32);
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('profiles')
+        .update(updateFields)
+        .in('id', safeIds);
+      if (error) throw error;
+      return { ok: true, updatedCount: safeIds.length };
+    }
+
+    const idSet = new Set(safeIds.map(String));
+    const users = readJson(LS_KEYS.LOCAL_USERS, []);
+    users.forEach((u) => {
+      if (idSet.has(String(u.id))) Object.assign(u, updateFields);
+    });
+    writeJson(LS_KEYS.LOCAL_USERS, users);
+    return { ok: true, updatedCount: safeIds.length };
+  }
+
+  function exportUsersCsv(usersList, filenameTag) {
+    const headers = ['帳號', '姓名', '角色', '班級/任教班級', '座號', '帳號狀態', '建立時間'];
+    const csvEscape = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const rows = [headers.map(csvEscape).join(',')];
+
+    (usersList || []).forEach((u) => {
+      const cls = Array.isArray(u.managed_classes) && u.managed_classes.length
+        ? u.managed_classes.join(', ')
+        : (u.class_name || '');
+      rows.push([
+        formatAccountDisplay(u.email || ''),
+        u.display_name || '',
+        getRoleLabel(u.role),
+        cls,
+        u.student_no || '',
+        u.is_active === false ? '已停用' : '啟用中',
+        u.created_at ? new Date(u.created_at).toLocaleString('zh-Hant') : '',
+      ].map(csvEscape).join(','));
+    });
+
+    const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `TypeFlow_帳號名單_${filenameTag || '全部'}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
   // ======================== 管理員專屬：帳號與角色管理 ========================
   async function listAllProfiles() {
     if (!currentUser || currentUser.role !== 'admin') {
@@ -1297,6 +1439,10 @@
     adminUpdateUser,
     adminCreateUsers,
     adminResetPassword,
+    adminDeleteUsers,
+    adminBulkResetPassword,
+    adminBulkUpdateUsers,
+    exportUsersCsv,
     downloadUserImportTemplateCsv,
     parseClassList,
     listClassStudents,

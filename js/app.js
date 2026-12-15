@@ -59,6 +59,8 @@
     teacherSelectedClass: 'all',
     teacherSubTab: 'assignments',
     adminUsersCache: [],
+    adminFilteredUsers: [],
+    adminSelectedUserIds: new Set(),
     pickClassesTargetUserId: null,
     pickClassesSelected: new Set(),
     resetPwdTargetUserId: null,
@@ -323,13 +325,24 @@
     // Admin Console
     openSingleCreateUserBtn: document.getElementById('openSingleCreateUserBtn'),
     openBulkCreateUserBtn: document.getElementById('openBulkCreateUserBtn'),
+    adminExportUsersBtn: document.getElementById('adminExportUsersBtn'),
     adminSearchInput: document.getElementById('adminSearchInput'),
     adminRoleFilter: document.getElementById('adminRoleFilter'),
+    adminClassFilter: document.getElementById('adminClassFilter'),
     adminRefreshBtn: document.getElementById('adminRefreshBtn'),
     aStatTotal: document.getElementById('aStatTotal'),
     aStatAdmins: document.getElementById('aStatAdmins'),
     aStatTeachers: document.getElementById('aStatTeachers'),
     aStatStudents: document.getElementById('aStatStudents'),
+    adminBulkActionBar: document.getElementById('adminBulkActionBar'),
+    adminSelectedCount: document.getElementById('adminSelectedCount'),
+    adminClearSelectBtn: document.getElementById('adminClearSelectBtn'),
+    adminBulkClassBtn: document.getElementById('adminBulkClassBtn'),
+    adminBulkPwdBtn: document.getElementById('adminBulkPwdBtn'),
+    adminBulkEnableBtn: document.getElementById('adminBulkEnableBtn'),
+    adminBulkDisableBtn: document.getElementById('adminBulkDisableBtn'),
+    adminBulkDeleteBtn: document.getElementById('adminBulkDeleteBtn'),
+    adminSelectAllCheckbox: document.getElementById('adminSelectAllCheckbox'),
     adminUsersTableBody: document.getElementById('adminUsersTableBody'),
     adminUsersEmpty: document.getElementById('adminUsersEmpty'),
 
@@ -1814,15 +1827,63 @@
       const list = await Storage.listAllProfiles();
       state.adminUsersCache = list;
 
+      // 清理已不存在於清單中的勾選 ID
+      const validIdSet = new Set(list.map((u) => String(u.id)));
+      Array.from(state.adminSelectedUserIds).forEach((id) => {
+        if (!validIdSet.has(String(id))) state.adminSelectedUserIds.delete(id);
+      });
+
       dom.aStatTotal.textContent = String(list.length);
       dom.aStatAdmins.textContent = String(list.filter((u) => u.role === 'admin').length);
       dom.aStatTeachers.textContent = String(list.filter((u) => u.role === 'teacher').length);
       dom.aStatStudents.textContent = String(list.filter((u) => u.role === 'student').length);
 
+      populateAdminClassFilter(list);
       filterAndPaintAdminTable();
     } catch (err) {
-      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="6">暫時無法載入帳號列表，請稍後重新整理再試。</td></tr>`;
+      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="7">暫時無法載入帳號列表，請稍後重新整理再試。</td></tr>`;
     }
+  }
+
+  function populateAdminClassFilter(list) {
+    const prev = dom.adminClassFilter.value || 'all';
+    const set = new Set();
+    list.forEach((u) => {
+      if (u.role === 'teacher' && Array.isArray(u.managed_classes)) {
+        u.managed_classes.forEach((c) => { if (c) set.add(c); });
+      } else if (u.class_name) {
+        set.add(u.class_name);
+      }
+    });
+    const sorted = Array.from(set).sort();
+    dom.adminClassFilter.innerHTML = '<option value="all">全部班級</option>';
+    sorted.forEach((cls) => {
+      const opt = document.createElement('option');
+      opt.value = cls;
+      opt.textContent = cls;
+      dom.adminClassFilter.appendChild(opt);
+    });
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '__none__';
+    noneOpt.textContent = '未分班';
+    dom.adminClassFilter.appendChild(noneOpt);
+
+    if (Array.from(dom.adminClassFilter.options).some((o) => o.value === prev)) {
+      dom.adminClassFilter.value = prev;
+    }
+  }
+
+  function updateAdminBulkBarUI() {
+    const count = state.adminSelectedUserIds.size;
+    dom.adminBulkActionBar.classList.toggle('hidden', count === 0);
+    dom.adminSelectedCount.textContent = `已勾選 ${count} 個帳號`;
+
+    const me = Storage.getUser();
+    const selectableVisible = state.adminFilteredUsers.filter((u) => !(me && String(u.id) === String(me.id)));
+    const allVisibleSelected =
+      selectableVisible.length > 0 &&
+      selectableVisible.every((u) => state.adminSelectedUserIds.has(String(u.id)));
+    dom.adminSelectAllCheckbox.checked = allVisibleSelected;
   }
 
   function getAllSchoolClassesCatalog() {
@@ -1947,19 +2008,32 @@
     const me = Storage.getUser();
     const q = (dom.adminSearchInput.value || '').trim().toLowerCase();
     const roleFilter = dom.adminRoleFilter.value;
+    const classFilter = dom.adminClassFilter.value;
 
     const filtered = state.adminUsersCache.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (classFilter !== 'all') {
+        const userClasses = u.role === 'teacher' && Array.isArray(u.managed_classes) && u.managed_classes.length
+          ? u.managed_classes
+          : (u.class_name ? [u.class_name] : []);
+        if (classFilter === '__none__') {
+          if (userClasses.length > 0) return false;
+        } else if (!userClasses.includes(classFilter)) {
+          return false;
+        }
+      }
       if (!q) return true;
       const hay = `${u.display_name || ''} ${u.email || ''} ${u.class_name || ''} ${(u.managed_classes || []).join(' ')} ${u.student_no || ''}`.toLowerCase();
       return hay.includes(q);
     });
 
+    state.adminFilteredUsers = filtered;
     dom.adminUsersEmpty.classList.toggle('hidden', filtered.length > 0);
     dom.adminUsersTableBody.innerHTML = filtered
       .map((u) => {
         const isSelf = me && String(u.id) === String(me.id);
         const active = u.is_active !== false;
+        const checked = !isSelf && state.adminSelectedUserIds.has(String(u.id));
         const statusChip = active
           ? '<span class="grade-chip green">啟用中</span>'
           : '<span class="grade-chip danger">已停用</span>';
@@ -1982,7 +2056,10 @@
           : `<input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(u.class_name || '')}" placeholder="如 P3A" list="schoolClassDatalist" maxlength="24" />`;
 
         return `
-          <tr data-user-id="${escapeHtml(u.id)}">
+          <tr data-user-id="${escapeHtml(u.id)}" class="${checked ? 'highlight-row' : ''}">
+            <td class="col-check">
+              <input type="checkbox" data-admin-select="${escapeHtml(u.id)}" ${checked ? 'checked' : ''} ${isSelf ? 'disabled title="不可批次操作目前登入的管理員"' : ''} />
+            </td>
             <td>
               <strong>${escapeHtml(u.display_name || '未命名')}</strong>${selfTag}
               <span class="user-sub-email">${escapeHtml(u.email || u.id)}</span>
@@ -2002,12 +2079,15 @@
                 <button type="button" class="ghost-btn accent-ghost tiny-btn" data-admin-act="save">儲存</button>
                 <button type="button" class="ghost-btn tiny-btn" data-admin-act="reset-pwd">🔑 改密</button>
                 ${isSelf ? '' : `<button type="button" class="ghost-btn ${active ? 'danger-ghost' : ''} tiny-btn" data-admin-act="toggle" data-active="${active ? '1' : '0'}">${active ? '停用' : '啟用'}</button>`}
+                ${isSelf ? '' : '<button type="button" class="ghost-btn danger-ghost tiny-btn" data-admin-act="delete">🗑️ 刪除</button>'}
               </div>
             </td>
           </tr>
         `;
       })
       .join('');
+
+    updateAdminBulkBarUI();
   }
 
   function switchView(viewName) {
@@ -2694,6 +2774,123 @@
   dom.adminRefreshBtn.addEventListener('click', renderAdminView);
   dom.adminSearchInput.addEventListener('input', filterAndPaintAdminTable);
   dom.adminRoleFilter.addEventListener('change', filterAndPaintAdminTable);
+  dom.adminClassFilter.addEventListener('change', filterAndPaintAdminTable);
+
+  dom.adminExportUsersBtn.addEventListener('click', () => {
+    const tag = dom.adminClassFilter.value === 'all' ? '全校' : dom.adminClassFilter.value;
+    Storage.exportUsersCsv(state.adminFilteredUsers, tag);
+  });
+
+  dom.adminSelectAllCheckbox.addEventListener('change', () => {
+    const me = Storage.getUser();
+    const checkAll = dom.adminSelectAllCheckbox.checked;
+    state.adminFilteredUsers.forEach((u) => {
+      if (me && String(u.id) === String(me.id)) return;
+      if (checkAll) state.adminSelectedUserIds.add(String(u.id));
+      else state.adminSelectedUserIds.delete(String(u.id));
+    });
+    filterAndPaintAdminTable();
+  });
+
+  dom.adminClearSelectBtn.addEventListener('click', () => {
+    state.adminSelectedUserIds.clear();
+    filterAndPaintAdminTable();
+  });
+
+  dom.adminUsersTableBody.addEventListener('change', (e) => {
+    const cb = e.target.closest('input[data-admin-select]');
+    if (!cb) return;
+    const uid = cb.dataset.adminSelect;
+    if (cb.checked) state.adminSelectedUserIds.add(String(uid));
+    else state.adminSelectedUserIds.delete(String(uid));
+    const tr = cb.closest('tr');
+    if (tr) tr.classList.toggle('highlight-row', cb.checked);
+    updateAdminBulkBarUI();
+  });
+
+  // 批量操作按鈕：批量改班級（升班）、批量重設密碼、批量啟用／停用、批量刪除
+  dom.adminBulkClassBtn.addEventListener('click', async () => {
+    const ids = Array.from(state.adminSelectedUserIds);
+    if (ids.length === 0) return;
+    const targetCls = prompt(`將已勾選的 ${ids.length} 個帳號統一更改班級為（例如：P6A）：`, '');
+    if (!targetCls || !targetCls.trim()) return;
+    try {
+      await Storage.adminBulkUpdateUsers(ids, { className: targetCls.trim().toUpperCase() });
+      state.adminSelectedUserIds.clear();
+      await renderAdminView();
+      alert(`已成功將 ${ids.length} 個帳號的班級更新為「${targetCls.trim().toUpperCase()}」！`);
+    } catch (err) {
+      alert('批量改班級失敗：' + (err.message || '請稍後再試'));
+    }
+  });
+
+  dom.adminBulkPwdBtn.addEventListener('click', async () => {
+    const ids = Array.from(state.adminSelectedUserIds);
+    if (ids.length === 0) return;
+    const newPwd = prompt(`請輸入要為這 ${ids.length} 個帳號統一重設的新密碼（至少 6 碼）：`, '123456');
+    if (!newPwd) return;
+    if (newPwd.trim().length < 6) {
+      alert('密碼至少需要 6 碼！');
+      return;
+    }
+    dom.adminBulkPwdBtn.disabled = true;
+    try {
+      const res = await Storage.adminBulkResetPassword(ids, newPwd.trim());
+      state.adminSelectedUserIds.clear();
+      await renderAdminView();
+      alert(`批量重設密碼完成！成功 ${res.updatedCount} 筆${res.failedCount ? `，失敗 ${res.failedCount} 筆` : ''}。`);
+    } catch (err) {
+      alert('批量重設密碼失敗：' + (err.message || '請確認已部署最新版雲端函式'));
+    } finally {
+      dom.adminBulkPwdBtn.disabled = false;
+    }
+  });
+
+  dom.adminBulkEnableBtn.addEventListener('click', async () => {
+    const ids = Array.from(state.adminSelectedUserIds);
+    if (ids.length === 0) return;
+    try {
+      await Storage.adminBulkUpdateUsers(ids, { isActive: true });
+      state.adminSelectedUserIds.clear();
+      await renderAdminView();
+    } catch (err) {
+      alert('批量啟用失敗：' + (err.message || '請稍後再試'));
+    }
+  });
+
+  dom.adminBulkDisableBtn.addEventListener('click', async () => {
+    const ids = Array.from(state.adminSelectedUserIds);
+    if (ids.length === 0) return;
+    if (!confirm(`確定要批量停用這 ${ids.length} 個帳號嗎？停用後將暫時無法登入。`)) return;
+    try {
+      await Storage.adminBulkUpdateUsers(ids, { isActive: false });
+      state.adminSelectedUserIds.clear();
+      await renderAdminView();
+    } catch (err) {
+      alert('批量停用失敗：' + (err.message || '請稍後再試'));
+    }
+  });
+
+  dom.adminBulkDeleteBtn.addEventListener('click', async () => {
+    const ids = Array.from(state.adminSelectedUserIds);
+    if (ids.length === 0) return;
+    if (!confirm(`⚠️ 危險操作：確定要「永久刪除」已勾選的 ${ids.length} 個帳號與其練習紀錄嗎？\n此動作無法復原！`)) return;
+
+    const orig = dom.adminBulkDeleteBtn.textContent;
+    dom.adminBulkDeleteBtn.disabled = true;
+    dom.adminBulkDeleteBtn.textContent = `刪除中 (${ids.length})...`;
+    try {
+      const res = await Storage.adminDeleteUsers(ids);
+      state.adminSelectedUserIds.clear();
+      await renderAdminView();
+      alert(`已永久刪除 ${res.deletedCount} 個帳號${res.failedCount ? `（失敗 ${res.failedCount} 筆）` : ''}。`);
+    } catch (err) {
+      alert('批量刪除失敗：' + (err.message || '請確認已部署最新版雲端函式'));
+    } finally {
+      dom.adminBulkDeleteBtn.disabled = false;
+      dom.adminBulkDeleteBtn.textContent = orig;
+    }
+  });
 
   dom.adminUsersTableBody.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-admin-act]');
@@ -2711,6 +2908,24 @@
 
     if (act === 'reset-pwd') {
       openAdminResetPwdModal(uid);
+      return;
+    }
+
+    if (act === 'delete') {
+      const target = state.adminUsersCache.find((u) => String(u.id) === String(uid));
+      const label = target ? `${target.display_name}（${target.email}）` : uid;
+      if (!confirm(`⚠️ 確定要永久刪除帳號「${label}」嗎？此動作無法復原。`)) return;
+      btn.disabled = true;
+      btn.textContent = '刪除中...';
+      try {
+        await Storage.adminDeleteUsers([uid]);
+        state.adminSelectedUserIds.delete(String(uid));
+        await renderAdminView();
+      } catch (err) {
+        alert('刪除失敗：' + (err.message || '請確認已部署最新版雲端函式'));
+        btn.disabled = false;
+        btn.textContent = '🗑️ 刪除';
+      }
       return;
     }
 
