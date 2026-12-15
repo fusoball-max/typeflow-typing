@@ -16,6 +16,15 @@
     en: 'hello',
   };
 
+  const DEFAULT_SCHOOL_CLASSES = [
+    'P1A', 'P1B', 'P1C',
+    'P2A', 'P2B', 'P2C',
+    'P3A', 'P3B', 'P3C',
+    'P4A', 'P4B', 'P4C',
+    'P5A', 'P5B', 'P5C',
+    'P6A', 'P6B', 'P6C',
+  ];
+
   // ======================== 狀態管理 ========================
   const state = {
     view: 'practice',
@@ -50,6 +59,8 @@
     teacherSelectedClass: 'all',
     teacherSubTab: 'assignments',
     adminUsersCache: [],
+    pickClassesTargetUserId: null,
+    pickClassesSelected: new Set(),
     detailAssignmentId: null,
     prefs: Storage.getPrefs(),
   };
@@ -315,8 +326,12 @@
     newUserEmailInput: document.getElementById('newUserEmailInput'),
     newUserPasswordInput: document.getElementById('newUserPasswordInput'),
     genRandomPwdBtn: document.getElementById('genRandomPwdBtn'),
+    newUserSingleClassRow: document.getElementById('newUserSingleClassRow'),
     newUserClassInput: document.getElementById('newUserClassInput'),
     newUserNoInput: document.getElementById('newUserNoInput'),
+    newUserTeacherClassesWrap: document.getElementById('newUserTeacherClassesWrap'),
+    newUserSelectedClassesCount: document.getElementById('newUserSelectedClassesCount'),
+    newUserTeacherClassesGrid: document.getElementById('newUserTeacherClassesGrid'),
     cancelSingleUserBtn: document.getElementById('cancelSingleUserBtn'),
     submitSingleUserBtn: document.getElementById('submitSingleUserBtn'),
     adminBulkUserForm: document.getElementById('adminBulkUserForm'),
@@ -330,6 +345,19 @@
     cancelBulkUserBtn: document.getElementById('cancelBulkUserBtn'),
     submitBulkUserBtn: document.getElementById('submitBulkUserBtn'),
     adminCreateResultBox: document.getElementById('adminCreateResultBox'),
+
+    // Pick Teacher Classes Modal
+    pickClassesModal: document.getElementById('pickClassesModal'),
+    closePickClassesModal: document.getElementById('closePickClassesModal'),
+    pickClassesTeacherBadge: document.getElementById('pickClassesTeacherBadge'),
+    pickClassesCountBadge: document.getElementById('pickClassesCountBadge'),
+    pickClassesSelectAllBtn: document.getElementById('pickClassesSelectAllBtn'),
+    pickClassesClearBtn: document.getElementById('pickClassesClearBtn'),
+    pickClassesGroups: document.getElementById('pickClassesGroups'),
+    pickCustomClassInput: document.getElementById('pickCustomClassInput'),
+    pickCustomClassAddBtn: document.getElementById('pickCustomClassAddBtn'),
+    cancelPickClassesBtn: document.getElementById('cancelPickClassesBtn'),
+    savePickClassesBtn: document.getElementById('savePickClassesBtn'),
   };
 
   // ======================== 工具函式 ========================
@@ -1207,6 +1235,7 @@
     if (!dom.createAssignmentModal.classList.contains('hidden')) return;
     if (!dom.assignmentDetailModal.classList.contains('hidden')) return;
     if (!dom.adminCreateUserModal.classList.contains('hidden')) return;
+    if (!dom.pickClassesModal.classList.contains('hidden')) return;
 
     dom.imeInput.focus({ preventScroll: true });
     dom.typingCard.classList.add('focused');
@@ -1778,6 +1807,124 @@
     }
   }
 
+  function getAllSchoolClassesCatalog() {
+    const set = new Set(DEFAULT_SCHOOL_CLASSES);
+    state.adminUsersCache.forEach((u) => {
+      if (Array.isArray(u.managed_classes)) {
+        u.managed_classes.forEach((c) => { if (c) set.add(c); });
+      }
+      if (u.class_name && u.role === 'student') {
+        set.add(u.class_name);
+      }
+    });
+    state.pickClassesSelected.forEach((c) => { if (c) set.add(c); });
+    return Array.from(set);
+  }
+
+  function renderTeacherClassCheckboxes(containerEl, selectedSet, onChange) {
+    const catalog = getAllSchoolClassesCatalog();
+    containerEl.innerHTML = '';
+    catalog.forEach((cls) => {
+      const checked = selectedSet.has(cls);
+      const label = document.createElement('label');
+      label.className = 'class-check-pill' + (checked ? ' checked' : '');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = cls;
+      input.checked = checked;
+      input.addEventListener('change', () => {
+        if (input.checked) selectedSet.add(cls);
+        else selectedSet.delete(cls);
+        label.classList.toggle('checked', input.checked);
+        if (onChange) onChange();
+      });
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(cls));
+      containerEl.appendChild(label);
+    });
+  }
+
+  function renderPickClassesModalGroups() {
+    const catalog = getAllSchoolClassesCatalog();
+    const groups = new Map();
+    catalog.forEach((cls) => {
+      const m = cls.match(/^(P[1-6])/i);
+      const key = m ? m[1].toUpperCase() : '其他班級';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(cls);
+    });
+
+    const gradeTitles = { P1: '小一 P1', P2: '小二 P2', P3: '小三 P3', P4: '小四 P4', P5: '小五 P5', P6: '小六 P6' };
+    dom.pickClassesGroups.innerHTML = '';
+
+    groups.forEach((clsList, key) => {
+      const row = document.createElement('div');
+      row.className = 'grade-group-row';
+
+      const left = document.createElement('div');
+      left.className = 'grade-group-label';
+      left.textContent = gradeTitles[key] || key;
+
+      const pillsWrap = document.createElement('div');
+      pillsWrap.className = 'grade-group-pills';
+
+      clsList.forEach((cls) => {
+        const checked = state.pickClassesSelected.has(cls);
+        const label = document.createElement('label');
+        label.className = 'class-check-pill' + (checked ? ' checked' : '');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = cls;
+        input.checked = checked;
+        input.addEventListener('change', () => {
+          if (input.checked) state.pickClassesSelected.add(cls);
+          else state.pickClassesSelected.delete(cls);
+          label.classList.toggle('checked', input.checked);
+          dom.pickClassesCountBadge.textContent = `已勾選 ${state.pickClassesSelected.size} 班`;
+        });
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(cls));
+        pillsWrap.appendChild(label);
+      });
+
+      const toggleGradeBtn = document.createElement('button');
+      toggleGradeBtn.type = 'button';
+      toggleGradeBtn.className = 'ghost-btn tiny-btn';
+      const allChecked = clsList.every((c) => state.pickClassesSelected.has(c));
+      toggleGradeBtn.textContent = allChecked ? '取消本級' : '全選本級';
+      toggleGradeBtn.addEventListener('click', () => {
+        const shouldSelect = !clsList.every((c) => state.pickClassesSelected.has(c));
+        clsList.forEach((c) => {
+          if (shouldSelect) state.pickClassesSelected.add(c);
+          else state.pickClassesSelected.delete(c);
+        });
+        renderPickClassesModalGroups();
+      });
+
+      row.appendChild(left);
+      row.appendChild(pillsWrap);
+      row.appendChild(toggleGradeBtn);
+      dom.pickClassesGroups.appendChild(row);
+    });
+
+    dom.pickClassesCountBadge.textContent = `已勾選 ${state.pickClassesSelected.size} 班`;
+  }
+
+  function openPickClassesModal(userId) {
+    const u = state.adminUsersCache.find((x) => String(x.id) === String(userId));
+    if (!u) return;
+    state.pickClassesTargetUserId = u.id;
+    const currentList = Array.isArray(u.managed_classes) && u.managed_classes.length
+      ? u.managed_classes
+      : Storage.parseClassList(u.class_name || '');
+    state.pickClassesSelected = new Set(currentList);
+
+    dom.pickClassesTeacherBadge.textContent = `老師：${u.display_name || u.email}`;
+    dom.pickCustomClassInput.value = '';
+    renderPickClassesModalGroups();
+    dom.pickClassesModal.classList.remove('hidden');
+  }
+
   function filterAndPaintAdminTable() {
     const me = Storage.getUser();
     const q = (dom.adminSearchInput.value || '').trim().toLowerCase();
@@ -1786,7 +1933,7 @@
     const filtered = state.adminUsersCache.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
       if (!q) return true;
-      const hay = `${u.display_name || ''} ${u.email || ''} ${u.class_name || ''} ${u.student_no || ''}`.toLowerCase();
+      const hay = `${u.display_name || ''} ${u.email || ''} ${u.class_name || ''} ${(u.managed_classes || []).join(' ')} ${u.student_no || ''}`.toLowerCase();
       return hay.includes(q);
     });
 
@@ -1799,6 +1946,22 @@
           ? '<span class="grade-chip green">啟用中</span>'
           : '<span class="grade-chip danger">已停用</span>';
         const selfTag = isSelf ? '<span class="pill-tag you">目前帳號</span>' : '';
+
+        const managedList = Array.isArray(u.managed_classes) && u.managed_classes.length
+          ? u.managed_classes
+          : (u.role === 'teacher' ? Storage.parseClassList(u.class_name || '') : []);
+
+        const classCellHtml = u.role === 'teacher'
+          ? `
+            <div class="teacher-class-cell">
+              ${managedList.length > 0
+                ? managedList.map((c) => `<span class="pill-tag">${escapeHtml(c)}</span>`).join('')
+                : '<span style="font-size:0.78rem;color:var(--text-muted)">尚未指派</span>'}
+              <button type="button" class="ghost-btn accent-ghost tiny-btn" data-admin-act="pick-classes">🏫 勾選班級</button>
+              <input type="hidden" data-field="className" value="${escapeHtml(managedList.join(', '))}" />
+            </div>
+          `
+          : `<input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(u.class_name || '')}" placeholder="如 P3A" list="schoolClassDatalist" maxlength="24" />`;
 
         return `
           <tr data-user-id="${escapeHtml(u.id)}">
@@ -1813,7 +1976,7 @@
                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>👑 管理員</option>
               </select>
             </td>
-            <td><input type="text" class="admin-inline-input" data-field="className" value="${escapeHtml(Array.isArray(u.managed_classes) && u.managed_classes.length ? u.managed_classes.join(', ') : (u.class_name || ''))}" placeholder="${u.role === 'teacher' ? '多班如 P3A, P3B' : '如 P3A'}" maxlength="120" /></td>
+            <td>${classCellHtml}</td>
             <td><input type="text" class="admin-inline-input narrow" data-field="studentNo" value="${escapeHtml(u.student_no || '')}" placeholder="座號" maxlength="16" /></td>
             <td>${statusChip}</td>
             <td>
@@ -2165,11 +2328,29 @@
     dom.adminCreateResultBox.classList.add('hidden');
   }
 
+  const newTeacherSelectedSet = new Set();
+
+  function syncNewUserRoleClassUI() {
+    const isTeacher = dom.newUserRoleSelect.value === 'teacher';
+    dom.newUserSingleClassRow.classList.toggle('hidden', isTeacher);
+    dom.newUserTeacherClassesWrap.classList.toggle('hidden', !isTeacher);
+    if (isTeacher) {
+      renderTeacherClassCheckboxes(dom.newUserTeacherClassesGrid, newTeacherSelectedSet, () => {
+        dom.newUserSelectedClassesCount.textContent = `已選 ${newTeacherSelectedSet.size} 班`;
+      });
+      dom.newUserSelectedClassesCount.textContent = `已選 ${newTeacherSelectedSet.size} 班`;
+    }
+  }
+
+  dom.newUserRoleSelect.addEventListener('change', syncNewUserRoleClassUI);
+
   function openAdminCreateModal(tabName) {
     dom.newUserNameInput.value = '';
     dom.newUserEmailInput.value = '';
     dom.newUserClassInput.value = '';
     dom.newUserNoInput.value = '';
+    newTeacherSelectedSet.clear();
+    syncNewUserRoleClassUI();
     dom.bulkUsersTextarea.value = '';
     dom.bulkCsvFileInput.value = '';
     dom.bulkPreviewCount.textContent = '已偵測 0 筆資料';
@@ -2301,13 +2482,18 @@
     dom.submitSingleUserBtn.textContent = '建立中...';
     dom.adminCreateResultBox.classList.add('hidden');
     try {
+      const isTeacher = dom.newUserRoleSelect.value === 'teacher';
+      const classPayload = isTeacher
+        ? Array.from(newTeacherSelectedSet).join(', ')
+        : dom.newUserClassInput.value.trim();
+
       const res = await Storage.adminCreateUsers([
         {
           email: dom.newUserEmailInput.value.trim(),
           displayName: dom.newUserNameInput.value.trim(),
           role: dom.newUserRoleSelect.value,
-          className: dom.newUserClassInput.value.trim(),
-          studentNo: dom.newUserNoInput.value.trim(),
+          className: classPayload,
+          studentNo: isTeacher ? '' : dom.newUserNoInput.value.trim(),
           password: dom.newUserPasswordInput.value.trim(),
         },
       ]);
@@ -2316,6 +2502,8 @@
         dom.newUserNameInput.value = '';
         dom.newUserEmailInput.value = '';
         dom.newUserNoInput.value = '';
+        newTeacherSelectedSet.clear();
+        syncNewUserRoleClassUI();
         await renderAdminView();
       }
     } catch (err) {
@@ -2355,6 +2543,55 @@
     }
   });
 
+  // ======================== 勾選老師班級彈窗事件 ========================
+  function closePickClassesModal() {
+    dom.pickClassesModal.classList.add('hidden');
+  }
+  dom.closePickClassesModal.addEventListener('click', closePickClassesModal);
+  dom.cancelPickClassesBtn.addEventListener('click', closePickClassesModal);
+
+  dom.pickClassesSelectAllBtn.addEventListener('click', () => {
+    getAllSchoolClassesCatalog().forEach((c) => state.pickClassesSelected.add(c));
+    renderPickClassesModalGroups();
+  });
+
+  dom.pickClassesClearBtn.addEventListener('click', () => {
+    state.pickClassesSelected.clear();
+    renderPickClassesModalGroups();
+  });
+
+  dom.pickCustomClassAddBtn.addEventListener('click', () => {
+    const val = (dom.pickCustomClassInput.value || '').trim().toUpperCase();
+    if (!val) return;
+    state.pickClassesSelected.add(val);
+    dom.pickCustomClassInput.value = '';
+    renderPickClassesModalGroups();
+  });
+
+  dom.savePickClassesBtn.addEventListener('click', async () => {
+    const uid = state.pickClassesTargetUserId;
+    const existing = state.adminUsersCache.find((u) => String(u.id) === String(uid));
+    if (!existing) return;
+
+    dom.savePickClassesBtn.disabled = true;
+    dom.savePickClassesBtn.textContent = '儲存中...';
+    try {
+      await Storage.adminUpdateUser(uid, {
+        role: 'teacher',
+        className: Array.from(state.pickClassesSelected).join(', '),
+        studentNo: existing.student_no || '',
+        isActive: existing.is_active !== false,
+      });
+      closePickClassesModal();
+      await renderAdminView();
+    } catch (err) {
+      alert('儲存班級失敗：' + (err.message || '請稍後再試'));
+    } finally {
+      dom.savePickClassesBtn.disabled = false;
+      dom.savePickClassesBtn.textContent = '確認並儲存班級';
+    }
+  });
+
   // ======================== 管理員後台事件 ========================
   dom.adminRefreshBtn.addEventListener('click', renderAdminView);
   dom.adminSearchInput.addEventListener('input', filterAndPaintAdminTable);
@@ -2367,10 +2604,16 @@
     if (!tr) return;
 
     const uid = tr.dataset.userId;
+    const act = btn.dataset.adminAct;
+
+    if (act === 'pick-classes') {
+      openPickClassesModal(uid);
+      return;
+    }
+
     const roleSel = tr.querySelector('[data-field="role"]');
     const classInput = tr.querySelector('[data-field="className"]');
     const noInput = tr.querySelector('[data-field="studentNo"]');
-    const act = btn.dataset.adminAct;
 
     const existing = state.adminUsersCache.find((u) => String(u.id) === String(uid));
     let nextActive = existing ? existing.is_active !== false : true;

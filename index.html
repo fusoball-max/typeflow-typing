@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215i" />
-  <link rel="stylesheet" href="css/style.css?v=20261215i" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215j" />
+  <link rel="stylesheet" href="css/style.css?v=20261215j" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -672,7 +672,7 @@
               <tr>
                 <th>姓名 / 帳號</th>
                 <th>角色權限</th>
-                <th>班級 / 老師任教班級（逗號分隔）</th>
+                <th>班級 / 老師任教班級</th>
                 <th>座號</th>
                 <th>帳號狀態</th>
                 <th>操作</th>
@@ -829,15 +829,32 @@
             <input type="text" id="newUserPasswordInput" minlength="6" value="123456" required />
           </div>
         </div>
-        <div class="form-row-2">
+        <div class="form-row-2" id="newUserSingleClassRow">
           <div class="form-field">
-            <label for="newUserClassInput">班級（學生填單班，老師可填多班如 P3A, P3B）</label>
-            <input type="text" id="newUserClassInput" maxlength="80" placeholder="例如：P3A 或 P3A, P3B" />
+            <label for="newUserClassInput">班級（選填）</label>
+            <input type="text" id="newUserClassInput" maxlength="24" placeholder="例如：P3A" list="schoolClassDatalist" />
+            <datalist id="schoolClassDatalist">
+              <option value="P1A"></option><option value="P1B"></option><option value="P1C"></option>
+              <option value="P2A"></option><option value="P2B"></option><option value="P2C"></option>
+              <option value="P3A"></option><option value="P3B"></option><option value="P3C"></option>
+              <option value="P4A"></option><option value="P4B"></option><option value="P4C"></option>
+              <option value="P5A"></option><option value="P5B"></option><option value="P5C"></option>
+              <option value="P6A"></option><option value="P6B"></option><option value="P6C"></option>
+            </datalist>
           </div>
           <div class="form-field">
             <label for="newUserNoInput">座號 / 學號（選填）</label>
             <input type="text" id="newUserNoInput" maxlength="16" placeholder="例如：01" />
           </div>
+        </div>
+
+        <!-- 當角色選「老師」時顯示勾選式任教班級 -->
+        <div class="form-field hidden" id="newUserTeacherClassesWrap">
+          <div class="label-with-action">
+            <label>勾選老師任教班級（可複選）</label>
+            <span class="bulk-count-badge" id="newUserSelectedClassesCount">已選 0 班</span>
+          </div>
+          <div class="class-check-grid" id="newUserTeacherClassesGrid"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="ghost-btn" id="cancelSingleUserBtn">取消</button>
@@ -891,6 +908,39 @@
 
       <!-- 建立結果回報區 -->
       <div class="bulk-result-box hidden" id="adminCreateResultBox"></div>
+    </div>
+  </div>
+
+  <!-- ======================== 勾選老師任教班級彈窗 ======================== -->
+  <div class="modal-backdrop hidden" id="pickClassesModal" role="dialog" aria-modal="true" aria-labelledby="pickClassesTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="pickClassesTeacherBadge">指派任教班級</span>
+          <h2 id="pickClassesTitle">勾選老師負責的班級</h2>
+        </div>
+        <button class="icon-btn" id="closePickClassesModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="picker-quick-bar">
+        <span class="bulk-count-badge" id="pickClassesCountBadge">已勾選 0 班</span>
+        <div class="picker-quick-btns">
+          <button type="button" class="ghost-btn tiny-btn" id="pickClassesSelectAllBtn">全選全校</button>
+          <button type="button" class="ghost-btn tiny-btn danger-ghost" id="pickClassesClearBtn">全部取消</button>
+        </div>
+      </div>
+
+      <div class="grade-class-groups" id="pickClassesGroups"></div>
+
+      <div class="custom-class-add-row">
+        <input type="text" id="pickCustomClassInput" maxlength="20" placeholder="若需新增其他班級（如：P1D、初一A），輸入後按新增" />
+        <button type="button" class="ghost-btn" id="pickCustomClassAddBtn">+ 新增並勾選</button>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="ghost-btn" id="cancelPickClassesBtn">取消</button>
+        <button type="button" class="primary-btn" id="savePickClassesBtn">確認並儲存班級</button>
+      </div>
     </div>
   </div>
 
@@ -1110,12 +1160,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261215i"></script>
-  <script src="js/ime-data.js?v=20261215i"></script>
-  <script src="js/texts.js?v=20261215i"></script>
-  <script src="js/engine.js?v=20261215i"></script>
-  <script src="js/storage.js?v=20261215i"></script>
-  <script src="js/keyboard.js?v=20261215i"></script>
-  <script src="js/app.js?v=20261215i"></script>
+  <script src="js/config.js?v=20261215j"></script>
+  <script src="js/ime-data.js?v=20261215j"></script>
+  <script src="js/texts.js?v=20261215j"></script>
+  <script src="js/engine.js?v=20261215j"></script>
+  <script src="js/storage.js?v=20261215j"></script>
+  <script src="js/keyboard.js?v=20261215j"></script>
+  <script src="js/app.js?v=20261215j"></script>
 </body>
 </html>
