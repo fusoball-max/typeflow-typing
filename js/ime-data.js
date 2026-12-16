@@ -138,30 +138,108 @@
     return '';
   }
 
+  // 左手鍵位集合（決定大寫／上檔符號應提示右手 Shift 還是左手 Shift）
+  const LEFT_HAND_KEYS = new Set([
+    '`', '1', '2', '3', '4', '5',
+    'Q', 'W', 'E', 'R', 'T',
+    'A', 'S', 'D', 'F', 'G',
+    'Z', 'X', 'C', 'V', 'B',
+  ]);
+
+  // 英文上檔符號對應的底層按鍵
+  const SHIFTED_SYMBOL_TO_BASE = {
+    '~': '`', '!': '1', '@': '2', '#': '3', '$': '4', '%': '5',
+    '^': '6', '&': '7', '*': '8', '(': '9', ')': '0', '_': '-', '+': '=',
+    '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/',
+  };
+
+  // 中文全形標點在常用拼音輸入法中的對應鍵位
+  const ZH_PUNCT_KEY_MAP = {
+    '，': { key: ',', label: ',', shift: null },
+    '。': { key: '.', label: '.', shift: null },
+    '、': { key: '\\', label: '\\', shift: null },
+    '；': { key: ';', label: ';', shift: null },
+    '：': { key: ';', label: ';', shift: 'ShiftLeft' },
+    '？': { key: '/', label: '/', shift: 'ShiftLeft' },
+    '！': { key: '1', label: '1', shift: 'ShiftRight' },
+    '（': { key: '9', label: '9', shift: 'ShiftLeft' },
+    '）': { key: '0', label: '0', shift: 'ShiftLeft' },
+    '「': { key: '[', label: '[', shift: null },
+    '」': { key: ']', label: ']', shift: null },
+  };
+
+  function getFingerName(keyToken) {
+    if (!keyToken) return '對應手指';
+    const upper = String(keyToken).toUpperCase();
+    if (upper === 'SPACE' || upper === ' ') return '拇指';
+    if (upper === 'SHIFTLEFT') return '左手小指';
+    if (upper === 'SHIFTRIGHT') return '右手小指';
+    return KEY_FINGER_NAME[upper] || '對應手指';
+  }
+
   /**
-   * 取得單一字元的輸入指法提示（英文直接顯示鍵位；中文在 assistMode === 'pinyin' 時顯示拼音步驟）
+   * 取得單一字元的輸入指法提示（英文直接顯示鍵位與 Shift；中文在 assistMode === 'pinyin' 時顯示拼音步驟）
    */
   function getCharGuide(ch, assistMode, lang) {
     if (!ch) return null;
 
-    if (lang === 'en' || /^[a-zA-Z0-9\s.,;:'"?!\-_/()=+`[\]\\]$/.test(ch)) {
-      const upper = ch.toUpperCase();
-      const label = ch === ' ' ? '空格' : ch;
-      const finger = KEY_FINGER_NAME[upper] || '對應手指';
+    if (lang === 'en' || /^[a-zA-Z0-9\s.,;:'"?!\-_/()=+`[\]\\~@#$%^&*{}|<>]$/.test(ch)) {
+      const isSpace = ch === ' ';
+      const isUpper = /^[A-Z]$/.test(ch);
+      const baseKey = isSpace
+        ? 'SPACE'
+        : (SHIFTED_SYMBOL_TO_BASE[ch] || ch.toUpperCase());
+      const needShift = isUpper || Boolean(SHIFTED_SYMBOL_TO_BASE[ch]);
+      const shiftKey = needShift
+        ? (LEFT_HAND_KEYS.has(baseKey) ? 'ShiftRight' : 'ShiftLeft')
+        : null;
+      const label = isSpace ? '空格' : ch;
+      const finger = getFingerName(baseKey);
+      const shiftName = shiftKey === 'ShiftRight' ? '右手 Shift' : '左手 Shift';
+
+      const chips = shiftKey
+        ? [{ key: 'Shift', sub: shiftKey === 'ShiftRight' ? '右小指' : '左小指' }, { key: baseKey, sub: '' }]
+        : [{ key: label, sub: '' }];
+
       return {
         char: ch,
         ruby: '',
-        keys: [upper === ' ' ? 'SPACE' : upper],
-        chips: [{ key: label, sub: '' }],
-        instruction: ch === ' ' ? '用拇指輕按空格鍵。' : `按 [${label}]（${finger}）。`,
+        pinyinSeq: '',
+        keys: [baseKey],
+        shiftKey,
+        chips,
+        instruction: isSpace
+          ? '用拇指輕按空格鍵。'
+          : (shiftKey ? `按住 [${shiftName}] 再按 [${baseKey}]（${finger}）。` : `按 [${label}]（${finger}）。`),
       };
     }
 
     if (/[，。、；：？！「」『』（）《》]/.test(ch)) {
+      const mapped = ZH_PUNCT_KEY_MAP[ch];
+      if (mapped) {
+        const finger = getFingerName(mapped.key);
+        const shiftText = mapped.shift === 'ShiftRight' ? '右手 Shift' : '左手 Shift';
+        const chips = mapped.shift
+          ? [{ key: 'Shift', sub: '' }, { key: mapped.label, sub: ch }]
+          : [{ key: mapped.label, sub: ch }];
+        return {
+          char: ch,
+          ruby: '',
+          pinyinSeq: '',
+          keys: [mapped.key],
+          shiftKey: mapped.shift,
+          chips,
+          instruction: mapped.shift
+            ? `中文標點「${ch}」：按住 [${shiftText}] 再按 [${mapped.label}]（${finger}）。`
+            : `中文標點「${ch}」：按 [${mapped.label}] 鍵（${finger}）。`,
+        };
+      }
       return {
         char: ch,
         ruby: '',
+        pinyinSeq: '',
         keys: [],
+        shiftKey: null,
         chips: [{ key: ch, sub: '標點' }],
         instruction: `請輸入中文全形標點「${ch}」。`,
       };
@@ -173,19 +251,24 @@
         return {
           char: ch,
           ruby: '',
+          pinyinSeq: '',
           keys: [],
+          shiftKey: null,
           chips: [{ key: ch, sub: '拼音' }],
           instruction: `請使用拼音輸入法打出「${ch}」。`,
         };
       }
-      const rawKeys = stripTone(py).split('');
+      const pinyinSeq = stripTone(py);
+      const rawKeys = pinyinSeq.split('');
       const chips = rawKeys.map((k) => ({ key: k, sub: '' }));
       chips.push({ key: '空格', sub: '選字' });
       const steps = rawKeys.map((k) => `${k}（${KEY_FINGER_NAME[k] || '對應指'}）`).join(' → ');
       return {
         char: ch,
         ruby: py,
+        pinyinSeq,
         keys: rawKeys.concat(['SPACE']),
+        shiftKey: null,
         chips,
         instruction: `拼音 ${py}：依序按 ${steps}，再用拇指按空格選字。`,
       };
@@ -196,6 +279,7 @@
 
   window.TypeFlowImeData = {
     getPinyin,
+    getFingerName,
     getCharGuide,
   };
 })();

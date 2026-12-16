@@ -735,11 +735,30 @@ button, input, textarea, select {
   padding: 5px 12px;
   border-radius: 8px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   font-family: var(--font-mono);
   font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-primary);
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.guide-chip.chip-active {
+  background: linear-gradient(180deg, #ff9447, #ff7a29);
+  border-color: #ea580c;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(255, 122, 41, 0.32);
+  transform: translateY(-1px);
+}
+
+.guide-chip.chip-active small {
+  color: #fff7ed;
+}
+
+.guide-chip.chip-done {
+  background: var(--correct-bg);
+  border-color: var(--correct);
+  color: var(--correct);
 }
 
 .guide-chip small {
@@ -1127,9 +1146,12 @@ button, input, textarea, select {
 }
 
 .keyboard-title {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 5px 12px;
+  border-radius: 999px;
 }
 
 .finger-legend {
@@ -1222,6 +1244,26 @@ button, input, textarea, select {
 .kb-key[data-finger="index-l"]::after { background: #34d399; }
 .kb-key[data-finger="index-r"]::after { background: #fbbf24; }
 
+.kb-step-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+@keyframes kbKeyPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(255, 122, 41, 0.38), 0 4px 12px rgba(255, 122, 41, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 122, 41, 0.22), 0 6px 16px rgba(255, 122, 41, 0.38);
+  }
+}
+
 .kb-key.target {
   background: var(--accent-soft);
   border-color: var(--accent);
@@ -1229,11 +1271,60 @@ button, input, textarea, select {
   font-weight: 800;
 }
 
+/* 當下立刻要按的主按鍵：鮮明亮橘發光＋柔和脈動 */
+.kb-key.target-next {
+  background: linear-gradient(180deg, #ff994a, #ff6b1a);
+  border-color: #ea580c;
+  border-bottom-color: #c2410c;
+  color: #ffffff;
+  font-weight: 800;
+  transform: translateY(-2px);
+  animation: kbKeyPulse 1.35s ease-in-out infinite;
+  z-index: 2;
+}
+
+.kb-key.target-next .kb-step-badge {
+  color: #fff7ed;
+}
+
+/* 同字後續步驟按鍵：柔橘標示＋右上角順序數字 */
+.kb-key.target-seq {
+  background: rgba(255, 159, 67, 0.16);
+  border-color: rgba(255, 122, 41, 0.65);
+  border-bottom-color: rgba(234, 88, 12, 0.55);
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.kb-key.target-seq .kb-step-badge {
+  color: var(--accent);
+}
+
+/* 同字已輸入完成的拼音前導鍵：清新淡綠 */
+.kb-key.target-done {
+  background: var(--correct-bg);
+  border-color: var(--correct);
+  border-bottom-color: var(--correct);
+  color: var(--correct);
+}
+
+/* 搭配的大寫／上檔 Shift 鍵：明亮天藍提示 */
+.kb-key.target-shift {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border-color: #0284c7;
+  border-bottom-color: #0369a1;
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
+}
+
 .kb-key.pressed {
   transform: translateY(2px);
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
+  background: #22c55e;
+  color: #ffffff;
+  border-color: #16a34a;
+  border-bottom-color: #15803d;
+  animation: none;
 }
 
 /* ======================== Tables & Secondary Views ======================== */
@@ -2829,10 +2920,16 @@ button, input, textarea, select {
     grid-template-columns: 1fr;
   }
   .keyboard-panel {
-    display: none;
+    padding: 10px 10px 14px;
   }
   .ime-tip {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .keyboard-panel {
+    display: none;
   }
 }
 

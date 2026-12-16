@@ -72,6 +72,8 @@
   const CHAR_TO_CODE = {
     ' ': 'Space',
     SPACE: 'Space',
+    SHIFTLEFT: 'ShiftLeft',
+    SHIFTRIGHT: 'ShiftRight',
     '`': 'Backquote', '~': 'Backquote',
     '-': 'Minus', '_': 'Minus',
     '=': 'Equal', '+': 'Equal',
@@ -88,6 +90,7 @@
   let keyElements = {};
   let containerEl = null;
   let audioCtx = null;
+  let lastHighlightArgs = { tokens: [], options: {} };
 
   function render(container) {
     if (container) containerEl = container;
@@ -112,31 +115,96 @@
         mainSpan.textContent = k.label;
         keyEl.appendChild(mainSpan);
 
+        const stepBadge = document.createElement('span');
+        stepBadge.className = 'kb-step-badge';
+        keyEl.appendChild(stepBadge);
+
         rowEl.appendChild(keyEl);
         keyElements[k.code] = keyEl;
       });
 
       containerEl.appendChild(rowEl);
     });
+
+    // 重新渲染鍵盤後自動恢復目前按鍵提示高亮
+    if (lastHighlightArgs && lastHighlightArgs.tokens) {
+      highlightKeys(lastHighlightArgs.tokens, lastHighlightArgs.options);
+    }
   }
 
   function tokenToCode(tok) {
     if (!tok) return null;
-    if (CHAR_TO_CODE[tok]) return CHAR_TO_CODE[tok];
-    if (/^[a-zA-Z]$/.test(tok)) return 'Key' + tok.toUpperCase();
-    if (/^[0-9]$/.test(tok)) return 'Digit' + tok;
+    const raw = String(tok);
+    if (CHAR_TO_CODE[raw]) return CHAR_TO_CODE[raw];
+    const upper = raw.toUpperCase();
+    if (CHAR_TO_CODE[upper]) return CHAR_TO_CODE[upper];
+    if (/^[A-Z]$/.test(upper)) return 'Key' + upper;
+    if (/^[0-9]$/.test(upper)) return 'Digit' + upper;
     return null;
   }
 
-  function highlightKeys(tokens) {
-    Object.values(keyElements).forEach((el) => el.classList.remove('target'));
-    if (!Array.isArray(tokens)) return;
-    tokens.forEach((t) => {
+  /**
+   * 支援單鍵與多鍵順序高亮提示：
+   * - activeIndex 指定「現在立刻要按的那一顆」（橘色發光脈動）
+   * - 後續按鍵顯示淡橘邊框與步驟序號 (2, 3...)
+   * - 已按過的同字前導按鍵顯示淡綠色完成狀態
+   * - shiftKey 指定需搭配的 ShiftLeft / ShiftRight
+   */
+  function highlightKeys(tokens, options) {
+    const opts = options || {};
+    lastHighlightArgs = { tokens: Array.isArray(tokens) ? tokens.slice() : [], options: opts };
+
+    Object.values(keyElements).forEach((el) => {
+      el.classList.remove('target', 'target-next', 'target-seq', 'target-done', 'target-shift');
+      const badge = el.querySelector('.kb-step-badge');
+      if (badge) badge.textContent = '';
+    });
+
+    if (!Array.isArray(tokens) || tokens.length === 0) return;
+
+    const activeIdx = Math.max(0, Math.min(Number(opts.activeIndex || 0), tokens.length - 1));
+    const isSequence = tokens.length > 1;
+
+    // 1. 先標記已完成與後續序列鍵
+    tokens.forEach((t, idx) => {
       const code = tokenToCode(t);
-      if (code && keyElements[code]) {
-        keyElements[code].classList.add('target');
+      const el = code && keyElements[code];
+      if (!el) return;
+
+      if (idx < activeIdx) {
+        if (!el.classList.contains('target-next')) {
+          el.classList.add('target-done');
+        }
+      } else if (idx > activeIdx) {
+        if (!el.classList.contains('target-next')) {
+          el.classList.add('target', 'target-seq');
+          const badge = el.querySelector('.kb-step-badge');
+          if (badge && isSequence && !badge.textContent) {
+            badge.textContent = String(idx + 1);
+          }
+        }
       }
     });
+
+    // 2. 最後標記「當下立刻要按的主按鍵」（最高優先權，確保重複字母時仍清楚顯示）
+    const activeCode = tokenToCode(tokens[activeIdx]);
+    if (activeCode && keyElements[activeCode]) {
+      const activeEl = keyElements[activeCode];
+      activeEl.classList.remove('target-seq', 'target-done');
+      activeEl.classList.add('target', 'target-next');
+      const badge = activeEl.querySelector('.kb-step-badge');
+      if (badge) {
+        badge.textContent = isSequence ? String(activeIdx + 1) : '';
+      }
+    }
+
+    // 3. 若需要配合 Shift（如大寫字母或上檔符號）一併亮起對應手側的 Shift 鍵
+    if (opts.shiftKey) {
+      const shiftCode = tokenToCode(opts.shiftKey);
+      if (shiftCode && keyElements[shiftCode]) {
+        keyElements[shiftCode].classList.add('target-shift');
+      }
+    }
   }
 
   function flashKey(code) {

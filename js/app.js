@@ -898,24 +898,80 @@
 
     if (hideGuide || !nextChar) {
       Keyboard.highlightKeys([]);
+      if (dom.keyboardTitle) {
+        dom.keyboardTitle.textContent = hideGuide
+          ? '五指指法鍵盤（目前為關閉拼音提示模式）'
+          : '五指指法引導鍵盤';
+      }
       return;
     }
 
     const guide = ImeData.getCharGuide(nextChar, assist, state.lang);
     if (!guide) {
       Keyboard.highlightKeys([]);
+      if (dom.keyboardTitle) dom.keyboardTitle.textContent = '五指指法引導鍵盤';
       return;
+    }
+
+    // 計算目前拼音組字進度：學生每打一個拼音字母，鍵盤高亮立刻往前推進到下一顆按鍵
+    let activeStep = 0;
+    if (guide.pinyinSeq && state.isComposing && state.composingText) {
+      const typedLetters = state.composingText.replace(/[^a-zA-Z]/g, '').toUpperCase();
+      if (state.composingText.includes(nextChar)) {
+        activeStep = guide.pinyinSeq.length; // 已出現候選字，高亮空格鍵選字
+      } else if (typedLetters) {
+        let matched = 0;
+        while (
+          matched < typedLetters.length &&
+          matched < guide.pinyinSeq.length &&
+          typedLetters[matched] === guide.pinyinSeq[matched]
+        ) {
+          matched++;
+        }
+        activeStep = matched;
+      }
     }
 
     dom.guideCharBox.textContent = nextChar === ' ' ? '␣' : nextChar;
     dom.guideChips.innerHTML = guide.chips
-      .map((c) => {
+      .map((c, idx) => {
         const sub = c.sub ? `<small>${escapeHtml(c.sub)}</small>` : '';
-        return `<span class="guide-chip">${escapeHtml(c.key)}${sub}</span>`;
+        let cls = 'guide-chip';
+        if (guide.pinyinSeq) {
+          if (idx < activeStep) cls += ' chip-done';
+          else if (idx === activeStep) cls += ' chip-active';
+        } else {
+          cls += ' chip-active';
+        }
+        return `<span class="${cls}">${escapeHtml(c.key)}${sub}</span>`;
       })
       .join('');
     dom.guideInstruction.textContent = guide.instruction;
-    Keyboard.highlightKeys(guide.keys);
+
+    Keyboard.highlightKeys(guide.keys, {
+      activeIndex: activeStep,
+      shiftKey: guide.shiftKey || null,
+    });
+
+    // 動態更新虛擬鍵盤標題列，清楚顯示「現在要按哪一顆鍵＋哪根手指」
+    if (dom.keyboardTitle && guide.keys && guide.keys.length > 0) {
+      const nextKeyToken = guide.keys[Math.min(activeStep, guide.keys.length - 1)];
+      const keyDisplay = nextKeyToken === 'SPACE' ? '空格 Space' : nextKeyToken;
+      const fingerName = ImeData.getFingerName ? ImeData.getFingerName(nextKeyToken) : '對應手指';
+      if (guide.shiftKey) {
+        const shiftSide = guide.shiftKey === 'ShiftRight' ? '右手 Shift' : '左手 Shift';
+        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${shiftSide} ＋ ${keyDisplay}】（${fingerName}）`;
+      } else if (guide.pinyinSeq) {
+        const suffix = nextKeyToken === 'SPACE'
+          ? `選字「${nextChar}」`
+          : `拼音 ${guide.ruby}（第 ${activeStep + 1}/${guide.pinyinSeq.length} 碼）`;
+        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${keyDisplay}】${fingerName} · ${suffix}`;
+      } else {
+        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${keyDisplay}】（${fingerName}）`;
+      }
+    } else if (dom.keyboardTitle) {
+      dom.keyboardTitle.textContent = '五指指法引導鍵盤';
+    }
   }
 
   function updateTypingVisuals() {
