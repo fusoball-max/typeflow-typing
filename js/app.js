@@ -272,6 +272,7 @@
     tStatActive: document.getElementById('tStatActive'),
     tStatSubmissions: document.getElementById('tStatSubmissions'),
     tStatStorageMode: document.getElementById('tStatStorageMode'),
+    teacherLoadingBox: document.getElementById('teacherLoadingBox'),
     teacherAssignmentsSection: document.getElementById('teacherAssignmentsSection'),
     teacherAssignmentList: document.getElementById('teacherAssignmentList'),
     teacherEmptyState: document.getElementById('teacherEmptyState'),
@@ -1772,6 +1773,7 @@
       dom.tStatActive.textContent = '0';
       dom.tStatSubmissions.textContent = '0';
       dom.tStatStorageMode.textContent = '0 人';
+      dom.teacherLoadingBox.classList.add('hidden');
       dom.teacherAssignmentList.innerHTML = '';
       dom.teacherEmptyState.classList.add('hidden');
       dom.teacherRosterSection.classList.add('hidden');
@@ -1781,6 +1783,14 @@
     dom.teacherBackendHint.textContent = user.role === 'admin'
       ? '檢視與管理全校各班級的打字測評任務、學生名單、繳交成績與請假補測。'
       : `負責班級：${user.managedClasses.join('、')} · 可針對指定班級出題、查閱學生名單與匯出成績。`;
+
+    // 立即顯示漏斗等待動畫並反饋按鈕狀態，避免老師在網路載入期間誤以為沒有點到或當機
+    dom.teacherLoadingBox.classList.remove('hidden');
+    dom.teacherAssignmentsSection.classList.add('hidden');
+    dom.teacherRosterSection.classList.add('hidden');
+    dom.teacherEmptyState.classList.add('hidden');
+    dom.teacherRefreshBtn.disabled = true;
+    dom.teacherRefreshBtn.textContent = '⏳ 載入中...';
 
     try {
       const [list, students] = await Promise.all([
@@ -1793,10 +1803,16 @@
         : list;
       state.teacherStudentsCache = students;
 
+      dom.teacherLoadingBox.classList.add('hidden');
       renderTeacherClassFilter(getTeacherAvailableClasses());
       paintTeacherFilteredContent();
     } catch (err) {
+      dom.teacherLoadingBox.classList.add('hidden');
+      dom.teacherAssignmentsSection.classList.remove('hidden');
       dom.teacherAssignmentList.innerHTML = `<div class="info-banner">暫時無法載入任務清單，請稍後重新整理再試。</div>`;
+    } finally {
+      dom.teacherRefreshBtn.disabled = false;
+      dom.teacherRefreshBtn.textContent = '↻ 重新整理';
     }
   }
 

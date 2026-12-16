@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216b" />
-  <link rel="stylesheet" href="css/style.css?v=20261216b" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216c" />
+  <link rel="stylesheet" href="css/style.css?v=20261216c" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -589,6 +589,15 @@
             <span class="summary-label">任教班級學生數</span>
             <strong class="summary-val" id="tStatStorageMode">0 人</strong>
           </div>
+        </div>
+
+        <!-- 載入中漏斗等待狀態 -->
+        <div class="loading-state-card hidden" id="teacherLoadingBox" aria-live="polite">
+          <div class="hourglass-badge" aria-hidden="true">
+            <span class="hourglass-icon">⏳</span>
+          </div>
+          <strong class="loading-state-title">正在載入課堂測評任務與班級資料...</strong>
+          <span class="loading-state-sub">系統正在同步最新成績與名單，請稍候片刻</span>
         </div>
 
         <div id="teacherAssignmentsSection">
@@ -1218,12 +1227,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261216b"></script>
-  <script src="js/ime-data.js?v=20261216b"></script>
-  <script src="js/texts.js?v=20261216b"></script>
-  <script src="js/engine.js?v=20261216b"></script>
-  <script src="js/storage.js?v=20261216b"></script>
-  <script src="js/keyboard.js?v=20261216b"></script>
-  <script src="js/app.js?v=20261216b"></script>
+  <script src="js/config.js?v=20261216c"></script>
+  <script src="js/ime-data.js?v=20261216c"></script>
+  <script src="js/texts.js?v=20261216c"></script>
+  <script src="js/engine.js?v=20261216c"></script>
+  <script src="js/storage.js?v=20261216c"></script>
+  <script src="js/keyboard.js?v=20261216c"></script>
+  <script src="js/app.js?v=20261216c"></script>
 </body>
 </html>
