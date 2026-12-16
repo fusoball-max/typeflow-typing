@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216d" />
-  <link rel="stylesheet" href="css/style.css?v=20261216d" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216e" />
+  <link rel="stylesheet" href="css/style.css?v=20261216e" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -181,16 +181,11 @@
       </nav>
 
       <div class="topbar-actions">
-        <button class="icon-btn" id="fontDownBtn" title="縮小文字">A−</button>
-        <button class="icon-btn" id="fontUpBtn" title="放大文字">A+</button>
         <button class="icon-btn" id="warmupToggleBtn" title="開考前輸入法暖身檢測 開／關" aria-pressed="true">
           <span class="icon-label">🛡️</span>
         </button>
         <button class="icon-btn" id="soundToggleBtn" title="切換按鍵音效" aria-pressed="true">
           <span class="icon-label" id="soundIcon">🔊</span>
-        </button>
-        <button class="icon-btn" id="keyboardToggleBtn" title="顯示／隱藏虛擬鍵盤" aria-pressed="true">
-          <span class="icon-label">⌨️</span>
         </button>
         <button class="icon-btn" id="themeToggleBtn" title="切換日間活潑／星空護眼主題">
           <span class="icon-label" id="themeIcon">🌙</span>
@@ -313,6 +308,11 @@
               <span class="combo-pill hidden" id="comboPill">🔥 0 連擊</span>
             </div>
             <div class="passage-actions">
+              <div class="typing-tools-group" aria-label="字體與鍵盤提示工具">
+                <button type="button" class="ghost-btn typing-tool-btn" id="fontDownBtn" title="縮小打字文字">A−</button>
+                <button type="button" class="ghost-btn typing-tool-btn" id="fontUpBtn" title="放大打字文字">A+</button>
+                <button type="button" class="ghost-btn typing-tool-btn" id="keyboardToggleBtn" title="開啟／關閉虛擬鍵盤提示" aria-pressed="true">⌨️ 鍵盤提示</button>
+              </div>
               <button class="ghost-btn hidden" id="togglePickerBtn" title="選擇指定詩詞或文章">📚 選篇</button>
               <button class="ghost-btn" id="customTextBtn" title="貼上或匯入自己想練的文章">✎ 自訂文本</button>
               <button class="ghost-btn" id="nextPassageBtn" title="切換下一篇文章">↻ 換一篇</button>
@@ -1230,12 +1230,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261216d"></script>
-  <script src="js/ime-data.js?v=20261216d"></script>
-  <script src="js/texts.js?v=20261216d"></script>
-  <script src="js/engine.js?v=20261216d"></script>
-  <script src="js/storage.js?v=20261216d"></script>
-  <script src="js/keyboard.js?v=20261216d"></script>
-  <script src="js/app.js?v=20261216d"></script>
+  <script src="js/config.js?v=20261216e"></script>
+  <script src="js/ime-data.js?v=20261216e"></script>
+  <script src="js/texts.js?v=20261216e"></script>
+  <script src="js/engine.js?v=20261216e"></script>
+  <script src="js/storage.js?v=20261216e"></script>
+  <script src="js/keyboard.js?v=20261216e"></script>
+  <script src="js/app.js?v=20261216e"></script>
 </body>
 </html>

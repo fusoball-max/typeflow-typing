@@ -672,7 +672,34 @@ button, input, textarea, select {
 
 .passage-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.typing-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 8px;
+  margin-right: 2px;
+  border-right: 1px solid var(--border-strong);
+}
+
+.typing-tool-btn {
+  padding: 6px 10px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.typing-tool-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: rgba(255, 122, 41, 0.5);
+  color: var(--accent);
+}
+
+.typing-tool-btn[aria-pressed="false"] {
+  opacity: 0.58;
 }
 
 .ghost-btn, .primary-btn {

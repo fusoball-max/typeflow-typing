@@ -2304,12 +2304,13 @@
   dom.nextPassageBtn.addEventListener('click', () => loadPassage(true));
   dom.restartBtn.addEventListener('click', () => resetSessionState());
 
-  // 字體大小與頂部開關
+  // 字體大小與鍵盤提示工具（位於打字卡片上方，點擊後自動保持輸入焦點）
   dom.fontDownBtn.addEventListener('click', () => {
     const next = Math.max(0.8, Number(((state.prefs.fontScale || 1) - 0.1).toFixed(2)));
     state.prefs = Storage.savePrefs({ fontScale: next });
     applyPrefs();
     updateTypingVisuals();
+    focusTypingInput();
   });
 
   dom.fontUpBtn.addEventListener('click', () => {
@@ -2317,6 +2318,7 @@
     state.prefs = Storage.savePrefs({ fontScale: next });
     applyPrefs();
     updateTypingVisuals();
+    focusTypingInput();
   });
 
   dom.warmupToggleBtn.addEventListener('click', () => {
@@ -2345,6 +2347,7 @@
   dom.keyboardToggleBtn.addEventListener('click', () => {
     state.prefs = Storage.savePrefs({ showKeyboard: !state.prefs.showKeyboard });
     applyPrefs();
+    focusTypingInput();
   });
 
   // 結算彈窗與成績單圖片下載
