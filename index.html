@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216e" />
-  <link rel="stylesheet" href="css/style.css?v=20261216e" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216f" />
+  <link rel="stylesheet" href="css/style.css?v=20261216f" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -80,6 +80,10 @@
           <div class="auth-feature-item">
             <span class="af-icon">🏆</span>
             <span>課堂代碼測評與榮譽成績獎狀</span>
+          </div>
+          <div class="auth-feature-item">
+            <span class="af-icon">🧠</span>
+            <span>互動腦圖創作與課堂任務批改</span>
           </div>
         </div>
       </div>
@@ -174,6 +178,7 @@
       <nav class="nav-tabs" aria-label="主導覽">
         <button class="nav-tab active" data-view="practice">打字練習</button>
         <button class="nav-tab" data-view="classroom">課堂代碼</button>
+        <button class="nav-tab" data-view="mindmap">🧠 腦圖</button>
         <button class="nav-tab" data-view="history">練習紀錄</button>
         <button class="nav-tab" data-view="leaderboard">排行榜</button>
         <button class="nav-tab hidden" id="navTeacherTab" data-view="teacher">教師後台</button>
@@ -545,6 +550,81 @@
         </div>
       </section>
 
+      <!-- ======================== 視圖 4B：互動腦圖創作與作業交卷 ======================== -->
+      <section id="view-mindmap" class="view">
+        <!-- 腦圖作業進行中橫幅（透過代碼或班級任務進入時顯示） -->
+        <div class="assignment-banner hidden" id="mmTaskBanner">
+          <div class="assignment-banner-info">
+            <span class="assignment-code-tag" id="mmBannerCode">代碼 123456</span>
+            <div>
+              <strong id="mmBannerTitle">腦圖課堂任務</strong>
+              <span class="assignment-banner-sub" id="mmBannerMeta">學生：—</span>
+              <span class="assignment-banner-sub" id="mmBannerDesc"></span>
+            </div>
+          </div>
+          <div class="mm-banner-actions">
+            <span class="mm-feedback-chip hidden" id="mmTaskFeedbackChip"></span>
+            <button type="button" class="primary-btn" id="mmSubmitWorkBtn">📤 提交給老師</button>
+            <button type="button" class="ghost-btn danger-ghost" id="mmExitTaskBtn">離開任務</button>
+          </div>
+        </div>
+
+        <!-- 自由創作頂部列（含班級待做任務快捷入口與 6 位數代碼入口） -->
+        <div class="mm-top-bar" id="mmFreeBar">
+          <div>
+            <h1 class="section-title" style="font-size:1.35rem;">🧠 互動腦圖小工坊</h1>
+            <p class="section-desc">自由整理重點與靈感，或輸入老師的 6 位數腦圖代碼直接交作業。</p>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="primary-btn" id="mmOpenJoinBtn">📝 輸入 6 位數腦圖代碼交作業</button>
+            <button type="button" class="ghost-btn" id="mmResetCanvasBtn">🆕 清空重畫</button>
+          </div>
+        </div>
+
+        <!-- 已登入學生的「本班待做腦圖任務」快捷列 -->
+        <div class="mm-my-tasks hidden" id="mmMyTasksBar">
+          <span class="control-label">本班腦圖任務</span>
+          <div class="mm-task-pills" id="mmMyTaskPills"></div>
+        </div>
+
+        <!-- 腦圖互動編輯工具列 -->
+        <div class="mm-toolbar" id="mmToolbar">
+          <div class="mm-tool-group">
+            <button type="button" class="primary-btn tiny-btn" id="mmAddChildBtn" title="新增子節點 (Tab)">＋ 子節點</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmAddSiblingBtn" title="新增同層節點 (Enter)">＋ 同層</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmEditNodeBtn" title="編輯文字 (雙擊節點或 F2)">✎ 改字</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmMoveUpBtn" title="將節點往上移">↑</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmMoveDownBtn" title="將節點往下移">↓</button>
+            <button type="button" class="ghost-btn danger-ghost tiny-btn" id="mmDeleteNodeBtn" title="刪除節點 (Delete)">🗑️ 刪除</button>
+          </div>
+
+          <div class="mm-tool-group mm-colors-group" id="mmColorSwatches" aria-label="節點顏色"></div>
+
+          <div class="mm-tool-group">
+            <button type="button" class="ghost-btn tiny-btn" id="mmUndoBtn" title="復原 (Ctrl+Z)">↶</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmRedoBtn" title="重做 (Ctrl+Y)">↷</button>
+            <div class="segmented mm-layout-seg" id="mmLayoutSelector">
+              <button type="button" class="seg-btn active" data-mm-layout="balanced">左右放射</button>
+              <button type="button" class="seg-btn" data-mm-layout="right">向右展開</button>
+            </div>
+            <button type="button" class="ghost-btn tiny-btn" id="mmZoomOutBtn" title="縮小畫布">−</button>
+            <span class="mm-zoom-label" id="mmZoomLabel">100%</span>
+            <button type="button" class="ghost-btn tiny-btn" id="mmZoomInBtn" title="放大畫布">＋</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmFitBtn" title="自動置中適配畫面">🎯 置中</button>
+            <button type="button" class="ghost-btn accent-ghost tiny-btn" id="mmExportPngBtn" title="下載高畫質 PNG 圖片">⬇ 下載圖片</button>
+          </div>
+        </div>
+
+        <!-- 腦圖 SVG 互動畫布 -->
+        <div class="mm-canvas-card">
+          <div class="mm-canvas-container" id="mmCanvasContainer" aria-label="互動腦圖編輯畫布"></div>
+          <div class="mm-canvas-footer">
+            <span>💡 小技巧：<strong>雙擊節點</strong>修改文字 · 按 <kbd>Tab</kbd> 新增子節點 · 按 <kbd>Enter</kbd> 新增同層 · 拖曳空白處可移動畫面</span>
+            <span class="mm-node-counter" id="mmNodeCounter">節點數：6</span>
+          </div>
+        </div>
+      </section>
+
       <!-- ======================== 視圖 5：教師管理後台 ======================== -->
       <section id="view-teacher" class="view">
         <div class="section-header">
@@ -554,6 +634,7 @@
           </div>
           <div class="section-actions">
             <button type="button" class="ghost-btn" id="teacherRefreshBtn">↻ 重新整理</button>
+            <button type="button" class="ghost-btn accent-ghost" id="openCreateMindmapBtn">+ 建立腦圖任務</button>
             <button type="button" class="primary-btn" id="openCreateAssignmentBtn">+ 建立 6 位數課堂測評</button>
           </div>
         </div>
@@ -571,6 +652,7 @@
           </div>
           <div class="segmented" id="teacherSubTabs">
             <button type="button" class="seg-btn active" data-teacher-tab="assignments">📝 課堂測評任務</button>
+            <button type="button" class="seg-btn" data-teacher-tab="mindmaps">🧠 腦圖任務</button>
             <button type="button" class="seg-btn" data-teacher-tab="roster">👥 班級學生名單</button>
           </div>
         </div>
@@ -607,6 +689,13 @@
           <div class="assignment-list" id="teacherAssignmentList"></div>
           <div class="empty-state hidden" id="teacherEmptyState">
             此班級尚未建立任何測評任務，點擊右上角「+ 建立 6 位數課堂測評」立即出題！
+          </div>
+        </div>
+
+        <div id="teacherMindmapsSection" class="hidden">
+          <div class="assignment-list" id="teacherMindmapList"></div>
+          <div class="empty-state hidden" id="teacherMindmapEmpty">
+            此班級尚未建立任何腦圖任務，點擊右上角「+ 建立腦圖任務」立即派發！
           </div>
         </div>
 
@@ -1226,16 +1315,198 @@
     </div>
   </div>
 
+  <!-- ======================== 彈窗：學生輸入 6 位數腦圖代碼 ======================== -->
+  <div class="modal-backdrop hidden" id="joinMindmapModal" role="dialog" aria-modal="true" aria-labelledby="joinMindmapTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">登入／訪客皆可交卷</span>
+          <h2 id="joinMindmapTitle">領取腦圖課堂任務</h2>
+        </div>
+        <button class="icon-btn" id="closeJoinMindmapModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="joinMindmapForm" class="modal-form">
+        <div class="form-field">
+          <label for="mmJoinCodeInput">6 位數腦圖代碼</label>
+          <input type="text" id="mmJoinCodeInput" class="code-big-input" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數代碼" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="mmJoinClassInput">班級</label>
+            <input type="text" id="mmJoinClassInput" maxlength="20" placeholder="請輸入班級" required />
+          </div>
+          <div class="form-field">
+            <label for="mmJoinNoInput">座號 / 學號</label>
+            <input type="text" id="mmJoinNoInput" maxlength="16" placeholder="請輸入座號或學號" required />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="mmJoinNameInput">姓名（選填）</label>
+          <input type="text" id="mmJoinNameInput" maxlength="24" placeholder="請輸入姓名（選填）" />
+        </div>
+        <p class="form-message hidden" id="mmJoinMessage"></p>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelJoinMindmapBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitJoinMindmapBtn">開啟腦圖任務 →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================== 彈窗：教師建立腦圖任務 ======================== -->
+  <div class="modal-backdrop hidden" id="createMindmapTaskModal" role="dialog" aria-modal="true" aria-labelledby="createMindmapTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">腦圖任務派發</span>
+          <h2 id="createMindmapTitle">建立 6 位數腦圖課堂任務</h2>
+        </div>
+        <button class="icon-btn" id="closeCreateMindmapModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="createMindmapTaskForm" class="modal-form">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="mmTaskTitleInput">任務標題</label>
+            <input type="text" id="mmTaskTitleInput" placeholder="例如：《靜夜思》賞析腦圖、我的假日計畫" maxlength="60" required />
+          </div>
+          <div class="form-field">
+            <label for="mmTaskClassSelect">指定班級</label>
+            <select id="mmTaskClassSelect" class="select-input"></select>
+            <input type="text" id="mmTaskClassInput" class="hidden" maxlength="32" placeholder="輸入班級名稱" style="margin-top:6px;" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="mmTaskRootInput">初始中心主題文字</label>
+            <input type="text" id="mmTaskRootInput" placeholder="例如：我的快樂週末" maxlength="50" required />
+          </div>
+          <div class="form-field">
+            <label for="mmTaskValidDaysSelect">任務有效期</label>
+            <select id="mmTaskValidDaysSelect" class="select-input">
+              <option value="1">1 天</option>
+              <option value="3">3 天</option>
+              <option value="7" selected>7 天</option>
+              <option value="14">14 天</option>
+              <option value="0">不設限</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="mmTaskBranchesInput">初始分支骨架（選填，用逗號或換行分隔，會自動幫學生建好起始分支）</label>
+          <div class="mm-preset-pills" id="mmTaskPresetPills">
+            <button type="button" class="ghost-btn tiny-btn" data-mm-preset="blank">空白中心</button>
+            <button type="button" class="ghost-btn tiny-btn" data-mm-preset="reading">讀書心得（書名作者、主角、精彩情節、我的感想）</button>
+            <button type="button" class="ghost-btn tiny-btn" data-mm-preset="essay">作文構思（起因、經過、高潮、結尾）</button>
+            <button type="button" class="ghost-btn tiny-btn" data-mm-preset="science">自然觀察（外型特徵、生活環境、習性、有趣發現）</button>
+          </div>
+          <textarea id="mmTaskBranchesInput" rows="2" placeholder="例如：時間地點, 參與人物, 精彩過程, 心得感想（留空則僅有中心主題）"></textarea>
+        </div>
+        <div class="form-field">
+          <label for="mmTaskDescInput">任務說明與要求（選填）</label>
+          <textarea id="mmTaskDescInput" rows="2" maxlength="300" placeholder="例如：請為每個分支至少補充 2 個子節點，並用不同顏色區分重點。"></textarea>
+        </div>
+        <p class="form-message hidden" id="createMindmapMessage"></p>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" id="cancelCreateMindmapBtn">取消</button>
+          <button type="submit" class="primary-btn" id="submitCreateMindmapBtn">發佈並產生 6 位數代碼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================== 彈窗：教師批改腦圖作品與繳交名單 ======================== -->
+  <div class="modal-backdrop hidden" id="mindmapDetailModal" role="dialog" aria-modal="true" aria-labelledby="mmDetailTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="mmDetailBadge">班級</span>
+          <h2 id="mmDetailTitle">腦圖任務批改</h2>
+        </div>
+        <button class="icon-btn" id="closeMmDetailModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="detail-code-banner">
+        <div>
+          <span class="detail-code-label">6 位數腦圖代碼</span>
+          <strong class="detail-big-code" id="mmDetailBigCode">000000</strong>
+        </div>
+        <div class="detail-code-actions">
+          <button type="button" class="ghost-btn accent-ghost" id="mmCopyCodeBtn">📋 複製代碼</button>
+          <button type="button" class="ghost-btn" id="mmCopyShareLinkBtn">🔗 複製學生直達連結</button>
+          <button type="button" class="primary-btn" id="mmExportCsvBtn">⬇ 匯出 Excel 名單</button>
+        </div>
+      </div>
+
+      <!-- 作品批改預覽區（點選任一學生作品時展開） -->
+      <div class="mm-grade-workspace hidden" id="mmGradeWorkspace">
+        <div class="mm-grade-head">
+          <div>
+            <strong id="mmGradeStudentTitle">學生作品預覽</strong>
+            <span class="assignment-banner-sub" id="mmGradeStudentMeta"></span>
+          </div>
+          <div class="mm-grade-head-actions">
+            <button type="button" class="ghost-btn tiny-btn" id="mmPreviewFitBtn">🎯 置中</button>
+            <button type="button" class="ghost-btn accent-ghost tiny-btn" id="mmPreviewDownloadBtn">⬇ 下載此作品圖片</button>
+            <button type="button" class="ghost-btn tiny-btn" id="mmClosePreviewBtn">收起預覽</button>
+          </div>
+        </div>
+        <div class="mm-preview-canvas" id="mmPreviewContainer"></div>
+        <form class="mm-grade-form" id="mmGradeForm">
+          <div class="mm-grade-pills" id="mmGradeSelectPills">
+            <span class="control-label">等第</span>
+            <button type="button" class="seg-btn" data-grade="S">S 優秀</button>
+            <button type="button" class="seg-btn" data-grade="A">A 優良</button>
+            <button type="button" class="seg-btn" data-grade="B">B 良好</button>
+            <button type="button" class="seg-btn" data-grade="C">C 尚可</button>
+            <button type="button" class="seg-btn" data-grade="待加強">待加強</button>
+          </div>
+          <div class="mm-grade-comment-row">
+            <input type="text" id="mmGradeCommentInput" maxlength="200" placeholder="給學生的鼓勵或改進評語（選填）..." />
+            <button type="submit" class="primary-btn" id="mmSaveGradeBtn">💾 儲存等第與評語</button>
+          </div>
+          <p class="form-message hidden" id="mmGradeMessage"></p>
+        </form>
+      </div>
+
+      <div class="detail-section">
+        <h3>已繳交作品（共 <span id="mmDetailSubCount">0</span> 份）</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>座號</th>
+                <th>學生姓名</th>
+                <th>節點數</th>
+                <th>老師等第</th>
+                <th>老師評語</th>
+                <th>提交時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="mmDetailSubsBody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="mmDetailSubsEmpty">尚無學生繳交腦圖作品。</div>
+        </div>
+      </div>
+
+      <div class="detail-section" id="mmDetailUnsubSection">
+        <h3>尚未繳交學生（共 <span id="mmDetailUnsubCount">0</span> 人）</h3>
+        <div class="leave-chips" id="mmDetailUnsubList"></div>
+      </div>
+    </div>
+  </div>
+
   <!--
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261216e"></script>
-  <script src="js/ime-data.js?v=20261216e"></script>
-  <script src="js/texts.js?v=20261216e"></script>
-  <script src="js/engine.js?v=20261216e"></script>
-  <script src="js/storage.js?v=20261216e"></script>
-  <script src="js/keyboard.js?v=20261216e"></script>
-  <script src="js/app.js?v=20261216e"></script>
+  <script src="js/config.js?v=20261216f"></script>
+  <script src="js/ime-data.js?v=20261216f"></script>
+  <script src="js/texts.js?v=20261216f"></script>
+  <script src="js/engine.js?v=20261216f"></script>
+  <script src="js/storage.js?v=20261216f"></script>
+  <script src="js/keyboard.js?v=20261216f"></script>
+  <script src="js/mindmap.js?v=20261216f"></script>
+  <script src="js/app.js?v=20261216f"></script>
 </body>
 </html>

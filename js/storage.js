@@ -13,6 +13,9 @@
     LEAVES: 'typeflow_leaves_v1',
     LOCAL_SESSION: 'typeflow_local_session_v1',
     LOCAL_USERS: 'typeflow_local_users_v1',
+    MINDMAP_DRAFT: 'typeflow_mindmap_draft_v1',
+    MINDMAP_TASKS: 'typeflow_mindmap_tasks_v1',
+    MINDMAP_SUBS: 'typeflow_mindmap_subs_v1',
   };
 
   const ROLE_LABELS = {
@@ -1382,6 +1385,360 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
+  // ======================== 腦圖任務：本機草稿、派發、交卷、批改與匯出 ========================
+  function saveMindmapDraft(tree) {
+    writeJson(LS_KEYS.MINDMAP_DRAFT, tree);
+  }
+
+  function loadMindmapDraft() {
+    return readJson(LS_KEYS.MINDMAP_DRAFT, null);
+  }
+
+  async function createMindmapTask(payload) {
+    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) {
+      throw new Error('僅老師與管理員帳號可建立腦圖任務');
+    }
+
+    const chosenClass = (payload.className || '').trim().toUpperCase().slice(0, 32);
+    if (!chosenClass) throw new Error('請選擇指定班級');
+
+    if (currentUser.role === 'teacher') {
+      const allowed = currentUser.managedClasses || [];
+      if (allowed.length === 0) throw new Error('您尚未被指派任教班級，請聯絡管理員設定。');
+      if (!allowed.includes(chosenClass)) throw new Error(`您目前僅可針對任教班級（${allowed.join('、')}）出題。`);
+    }
+
+    const expiresAt = payload.validDays > 0
+      ? new Date(Date.now() + payload.validDays * 86400000).toISOString()
+      : null;
+
+    const templateData = payload.templateData || {
+      id: 'root',
+      text: (payload.title || '我的主題').trim().slice(0, 50),
+      color: '#ff7a29',
+      children: [],
+    };
+
+    const row = {
+      teacher_id: currentUser.id,
+      code: generateSixDigitCode(),
+      title: (payload.title || '腦圖任務').trim().slice(0, 60),
+      description: (payload.description || '').trim().slice(0, 300),
+      class_name: chosenClass,
+      template_data: templateData,
+      is_active: true,
+      expires_at: expiresAt,
+    };
+
+    if (supabaseClient && currentUser.isCloud) {
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { data, error } = await supabaseClient
+          .from('mindmap_tasks')
+          .insert(row)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+        lastErr = error;
+        if (error && error.code === '23505') {
+          row.code = generateSixDigitCode();
+          continue;
+        }
+        break;
+      }
+      throw lastErr || new Error('建立腦圖任務失敗');
+    }
+
+    const localRow = Object.assign({ id: 'mm-' + Date.now(), created_at: new Date().toISOString() }, row);
+    const list = readJson(LS_KEYS.MINDMAP_TASKS, []);
+    list.unshift(localRow);
+    writeJson(LS_KEYS.MINDMAP_TASKS, list);
+    return localRow;
+  }
+
+  async function listTeacherMindmapTasks() {
+    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) return [];
+
+    if (supabaseClient && currentUser.isCloud) {
+      let query = supabaseClient
+        .from('mindmap_tasks')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(60);
+
+      if (currentUser.role === 'teacher') {
+        query = query.eq('teacher_id', currentUser.id);
+      }
+
+      const { data: tasks, error } = await query;
+      if (error || !tasks) return [];
+
+      const ids = tasks.map((t) => t.id);
+      let subs = [];
+      if (ids.length > 0) {
+        const subRes = await supabaseClient
+          .from('mindmap_submissions')
+          .select('*')
+          .in('task_id', ids)
+          .order('updated_at', { ascending: false });
+        subs = (subRes && subRes.data) || [];
+      }
+
+      return tasks.map((t) => {
+        const taskSubs = subs.filter((s) => s.task_id === t.id);
+        const gradedCount = taskSubs.filter((s) => Boolean(s.teacher_grade)).length;
+        return Object.assign({}, t, {
+          submissions: taskSubs,
+          submittedCount: taskSubs.length,
+          gradedCount,
+        });
+      });
+    }
+
+    const tasks = readJson(LS_KEYS.MINDMAP_TASKS, []);
+    const subs = readJson(LS_KEYS.MINDMAP_SUBS, []);
+    return tasks.map((t) => {
+      const taskSubs = subs.filter((s) => s.task_id === t.id);
+      return Object.assign({}, t, {
+        submissions: taskSubs,
+        submittedCount: taskSubs.length,
+        gradedCount: taskSubs.filter((s) => Boolean(s.teacher_grade)).length,
+      });
+    });
+  }
+
+  async function listStudentClassMindmapTasks() {
+    if (!currentUser || currentUser.role !== 'student') return [];
+
+    if (supabaseClient && currentUser.isCloud) {
+      const { data: tasks, error } = await supabaseClient
+        .from('mindmap_tasks')
+        .select('id, code, title, description, class_name, template_data, expires_at, created_at')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error || !tasks || tasks.length === 0) return [];
+
+      const taskIds = tasks.map((t) => t.id);
+      const { data: mySubs } = await supabaseClient
+        .from('mindmap_submissions')
+        .select('id, task_id, node_count, teacher_grade, teacher_comment, updated_at')
+        .in('task_id', taskIds);
+
+      const subMap = new Map();
+      (mySubs || []).forEach((s) => subMap.set(s.task_id, s));
+
+      return tasks.map((t) => Object.assign({}, t, { mySubmission: subMap.get(t.id) || null }));
+    }
+
+    const cls = (currentUser.className || '').toUpperCase();
+    const tasks = readJson(LS_KEYS.MINDMAP_TASKS, []).filter(
+      (t) => t.is_active && (!cls || t.class_name.toUpperCase() === cls)
+    );
+    const subs = readJson(LS_KEYS.MINDMAP_SUBS, []);
+    return tasks.map((t) => {
+      const mine = subs.find((s) => s.task_id === t.id && s.student_id === currentUser.id) || null;
+      return Object.assign({}, t, { mySubmission: mine });
+    });
+  }
+
+  async function toggleMindmapTaskActive(taskId, isActive) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('mindmap_tasks')
+        .update({ is_active: isActive })
+        .eq('id', taskId);
+      if (error) throw error;
+      return;
+    }
+    const list = readJson(LS_KEYS.MINDMAP_TASKS, []);
+    list.forEach((t) => { if (t.id === taskId) t.is_active = isActive; });
+    writeJson(LS_KEYS.MINDMAP_TASKS, list);
+  }
+
+  async function deleteMindmapTask(taskId) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('mindmap_tasks')
+        .delete()
+        .eq('id', taskId);
+      if (error) throw error;
+      return;
+    }
+    writeJson(LS_KEYS.MINDMAP_TASKS, readJson(LS_KEYS.MINDMAP_TASKS, []).filter((t) => t.id !== taskId));
+    writeJson(LS_KEYS.MINDMAP_SUBS, readJson(LS_KEYS.MINDMAP_SUBS, []).filter((s) => s.task_id !== taskId));
+  }
+
+  async function lookupMindmapTaskByCode(code, studentName, className, studentNo) {
+    const cleanCode = String(code || '').trim();
+    if (!/^[0-9]{6}$/.test(cleanCode)) {
+      return { ok: false, error: '請輸入正確的 6 位數腦圖代碼' };
+    }
+
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient.rpc('get_mindmap_task_by_code', {
+        p_code: cleanCode,
+        p_class_name: (className || '').trim(),
+        p_student_no: (studentNo || '').trim(),
+        p_student_name: (studentName || '').trim(),
+      });
+      if (error) {
+        return { ok: false, error: error.message || '查詢腦圖任務失敗（請確認已執行腦圖資料表 SQL）' };
+      }
+      return data;
+    }
+
+    const tasks = readJson(LS_KEYS.MINDMAP_TASKS, []);
+    const found = tasks.find((t) => t.code === cleanCode);
+    if (!found) return { ok: false, error: '找不到此 6 位數腦圖代碼' };
+    if (!found.is_active) return { ok: false, error: '此腦圖任務目前已暫停開放' };
+    if (found.expires_at && Date.now() > new Date(found.expires_at).getTime()) {
+      return { ok: false, error: '此腦圖任務已超過繳交期限' };
+    }
+
+    const subs = readJson(LS_KEYS.MINDMAP_SUBS, []);
+    const existing = subs.find(
+      (s) => s.task_id === found.id &&
+        ((studentNo && s.student_no === studentNo && s.class_name === (className || '').toUpperCase()) ||
+          (studentName && s.student_name === studentName))
+    ) || null;
+
+    return {
+      ok: true,
+      task: found,
+      resolved_name: studentName || (currentUser && currentUser.displayName) || '',
+      resolved_class: (className || found.class_name || '').toUpperCase(),
+      resolved_no: studentNo || '',
+      existing_submission: existing,
+    };
+  }
+
+  async function submitMindmapWork(payload) {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient.rpc('submit_mindmap_work', {
+        p_code: payload.code,
+        p_student_name: payload.studentName || '',
+        p_student_no: payload.studentNo || '',
+        p_class_name: payload.className || '',
+        p_map_data: payload.mapData,
+        p_node_count: payload.nodeCount || 1,
+      });
+      if (error) {
+        return { ok: false, error: error.message || '提交腦圖失敗' };
+      }
+      return data;
+    }
+
+    const tasks = readJson(LS_KEYS.MINDMAP_TASKS, []);
+    const task = tasks.find((t) => t.code === payload.code);
+    if (!task) return { ok: false, error: '找不到此腦圖任務' };
+
+    const subs = readJson(LS_KEYS.MINDMAP_SUBS, []);
+    const cls = (payload.className || task.class_name || '').toUpperCase();
+    const no = (payload.studentNo || '').trim();
+    const name = (payload.studentName || `${cls} ${no}號`).trim();
+
+    let existing = subs.find(
+      (s) => s.task_id === task.id && ((no && s.student_no === no && s.class_name === cls) || s.student_name === name)
+    );
+    const nowIso = new Date().toISOString();
+    if (existing) {
+      existing.map_data = payload.mapData;
+      existing.node_count = payload.nodeCount || 1;
+      existing.student_name = name;
+      existing.updated_at = nowIso;
+    } else {
+      existing = {
+        id: 'mmsub-' + Date.now(),
+        task_id: task.id,
+        student_id: currentUser ? currentUser.id : null,
+        student_name: name,
+        student_no: no,
+        class_name: cls,
+        map_data: payload.mapData,
+        node_count: payload.nodeCount || 1,
+        teacher_grade: '',
+        teacher_comment: '',
+        graded_at: null,
+        submitted_at: nowIso,
+        updated_at: nowIso,
+      };
+      subs.unshift(existing);
+    }
+    writeJson(LS_KEYS.MINDMAP_SUBS, subs);
+    return { ok: true, submission_id: existing.id, student_name: name, updated_at: nowIso };
+  }
+
+  async function gradeMindmapSubmission(submissionId, grade, comment) {
+    const cleanGrade = String(grade || '').trim();
+    const cleanComment = String(comment || '').trim().slice(0, 300);
+    const nowIso = new Date().toISOString();
+
+    if (supabaseClient && currentUser && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('mindmap_submissions')
+        .update({
+          teacher_grade: cleanGrade,
+          teacher_comment: cleanComment,
+          graded_at: cleanGrade || cleanComment ? nowIso : null,
+        })
+        .eq('id', submissionId);
+      if (error) throw error;
+      return;
+    }
+
+    const subs = readJson(LS_KEYS.MINDMAP_SUBS, []);
+    subs.forEach((s) => {
+      if (s.id === submissionId) {
+        s.teacher_grade = cleanGrade;
+        s.teacher_comment = cleanComment;
+        s.graded_at = cleanGrade || cleanComment ? nowIso : null;
+      }
+    });
+    writeJson(LS_KEYS.MINDMAP_SUBS, subs);
+  }
+
+  async function deleteMindmapSubmission(submissionId) {
+    if (supabaseClient && currentUser && currentUser.isCloud) {
+      const { error } = await supabaseClient
+        .from('mindmap_submissions')
+        .delete()
+        .eq('id', submissionId);
+      if (error) throw error;
+      return;
+    }
+    writeJson(LS_KEYS.MINDMAP_SUBS, readJson(LS_KEYS.MINDMAP_SUBS, []).filter((s) => s.id !== submissionId));
+  }
+
+  function exportMindmapSubmissionsCsv(task) {
+    const subs = task.submissions || [];
+    const headers = ['班級', '腦圖任務名稱', '6位數代碼', '座號/學號', '學生姓名', '節點數量', '老師等第', '老師評語', '最後提交時間'];
+    const csvEscape = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const rows = [headers.map(csvEscape).join(',')];
+
+    subs.forEach((s) => {
+      rows.push([
+        s.class_name || task.class_name,
+        task.title,
+        task.code,
+        s.student_no || '',
+        s.student_name,
+        s.node_count || 1,
+        s.teacher_grade || '未批改',
+        s.teacher_comment || '',
+        new Date(s.updated_at || s.submitted_at).toLocaleString('zh-Hant'),
+      ].map(csvEscape).join(','));
+    });
+
+    const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `TypeFlow_腦圖成績_${task.class_name}_${task.code}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
   function saveCustomText(item) {
     const list = readJson(LS_KEYS.CUSTOM_TEXTS, []);
     const saved = {
@@ -1460,6 +1817,18 @@
     lookupAssignmentByCode,
     submitAssignmentAttempt,
     exportSubmissionsCsv,
+    saveMindmapDraft,
+    loadMindmapDraft,
+    createMindmapTask,
+    listTeacherMindmapTasks,
+    listStudentClassMindmapTasks,
+    toggleMindmapTaskActive,
+    deleteMindmapTask,
+    lookupMindmapTaskByCode,
+    submitMindmapWork,
+    gradeMindmapSubmission,
+    deleteMindmapSubmission,
+    exportMindmapSubmissionsCsv,
     saveCustomText,
     getCustomTexts,
     getPrefs,

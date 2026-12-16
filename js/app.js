@@ -9,6 +9,7 @@
   const Engine = window.TypeFlowEngine;
   const Storage = window.TypeFlowStorage;
   const Keyboard = window.TypeFlowKeyboard;
+  const Mindmap = window.TypeFlowMindmap;
 
   const WARMUP_WORDS = {
     'zh-TW': '學習',
@@ -54,10 +55,15 @@
     leaderboardBoard: 'speed',
     pickerCollapsed: false,
     activeAssignment: null, // { assignment, studentName, studentNo, attemptsUsed }
+    activeMindmapTask: null, // { task, studentName, studentNo, className, submission }
     teacherAssignmentsCache: [],
+    teacherMindmapTasksCache: [],
     teacherStudentsCache: [],
     teacherSelectedClass: 'all',
     teacherSubTab: 'assignments',
+    detailMindmapTaskId: null,
+    gradingSubmissionId: null,
+    gradingSelectedGrade: '',
     adminUsersCache: [],
     adminFilteredUsers: [],
     adminSelectedUserIds: new Set(),
@@ -92,6 +98,7 @@
     views: {
       practice: document.getElementById('view-practice'),
       classroom: document.getElementById('view-classroom'),
+      mindmap: document.getElementById('view-mindmap'),
       history: document.getElementById('view-history'),
       leaderboard: document.getElementById('view-leaderboard'),
       teacher: document.getElementById('view-teacher'),
@@ -261,9 +268,95 @@
     joinClassroomBtn: document.getElementById('joinClassroomBtn'),
     classroomModeTip: document.getElementById('classroomModeTip'),
 
+    // Mindmap View & Modals
+    mmTaskBanner: document.getElementById('mmTaskBanner'),
+    mmBannerCode: document.getElementById('mmBannerCode'),
+    mmBannerTitle: document.getElementById('mmBannerTitle'),
+    mmBannerMeta: document.getElementById('mmBannerMeta'),
+    mmBannerDesc: document.getElementById('mmBannerDesc'),
+    mmTaskFeedbackChip: document.getElementById('mmTaskFeedbackChip'),
+    mmSubmitWorkBtn: document.getElementById('mmSubmitWorkBtn'),
+    mmExitTaskBtn: document.getElementById('mmExitTaskBtn'),
+    mmFreeBar: document.getElementById('mmFreeBar'),
+    mmOpenJoinBtn: document.getElementById('mmOpenJoinBtn'),
+    mmResetCanvasBtn: document.getElementById('mmResetCanvasBtn'),
+    mmMyTasksBar: document.getElementById('mmMyTasksBar'),
+    mmMyTaskPills: document.getElementById('mmMyTaskPills'),
+    mmAddChildBtn: document.getElementById('mmAddChildBtn'),
+    mmAddSiblingBtn: document.getElementById('mmAddSiblingBtn'),
+    mmEditNodeBtn: document.getElementById('mmEditNodeBtn'),
+    mmMoveUpBtn: document.getElementById('mmMoveUpBtn'),
+    mmMoveDownBtn: document.getElementById('mmMoveDownBtn'),
+    mmDeleteNodeBtn: document.getElementById('mmDeleteNodeBtn'),
+    mmColorSwatches: document.getElementById('mmColorSwatches'),
+    mmUndoBtn: document.getElementById('mmUndoBtn'),
+    mmRedoBtn: document.getElementById('mmRedoBtn'),
+    mmLayoutSelector: document.getElementById('mmLayoutSelector'),
+    mmZoomOutBtn: document.getElementById('mmZoomOutBtn'),
+    mmZoomLabel: document.getElementById('mmZoomLabel'),
+    mmZoomInBtn: document.getElementById('mmZoomInBtn'),
+    mmFitBtn: document.getElementById('mmFitBtn'),
+    mmExportPngBtn: document.getElementById('mmExportPngBtn'),
+    mmCanvasContainer: document.getElementById('mmCanvasContainer'),
+    mmNodeCounter: document.getElementById('mmNodeCounter'),
+
+    joinMindmapModal: document.getElementById('joinMindmapModal'),
+    closeJoinMindmapModal: document.getElementById('closeJoinMindmapModal'),
+    cancelJoinMindmapBtn: document.getElementById('cancelJoinMindmapBtn'),
+    joinMindmapForm: document.getElementById('joinMindmapForm'),
+    mmJoinCodeInput: document.getElementById('mmJoinCodeInput'),
+    mmJoinClassInput: document.getElementById('mmJoinClassInput'),
+    mmJoinNoInput: document.getElementById('mmJoinNoInput'),
+    mmJoinNameInput: document.getElementById('mmJoinNameInput'),
+    mmJoinMessage: document.getElementById('mmJoinMessage'),
+    submitJoinMindmapBtn: document.getElementById('submitJoinMindmapBtn'),
+
+    createMindmapTaskModal: document.getElementById('createMindmapTaskModal'),
+    closeCreateMindmapModal: document.getElementById('closeCreateMindmapModal'),
+    cancelCreateMindmapBtn: document.getElementById('cancelCreateMindmapBtn'),
+    createMindmapTaskForm: document.getElementById('createMindmapTaskForm'),
+    mmTaskTitleInput: document.getElementById('mmTaskTitleInput'),
+    mmTaskClassSelect: document.getElementById('mmTaskClassSelect'),
+    mmTaskClassInput: document.getElementById('mmTaskClassInput'),
+    mmTaskRootInput: document.getElementById('mmTaskRootInput'),
+    mmTaskValidDaysSelect: document.getElementById('mmTaskValidDaysSelect'),
+    mmTaskPresetPills: document.getElementById('mmTaskPresetPills'),
+    mmTaskBranchesInput: document.getElementById('mmTaskBranchesInput'),
+    mmTaskDescInput: document.getElementById('mmTaskDescInput'),
+    createMindmapMessage: document.getElementById('createMindmapMessage'),
+    submitCreateMindmapBtn: document.getElementById('submitCreateMindmapBtn'),
+
+    mindmapDetailModal: document.getElementById('mindmapDetailModal'),
+    closeMmDetailModal: document.getElementById('closeMmDetailModal'),
+    mmDetailBadge: document.getElementById('mmDetailBadge'),
+    mmDetailTitle: document.getElementById('mmDetailTitle'),
+    mmDetailBigCode: document.getElementById('mmDetailBigCode'),
+    mmCopyCodeBtn: document.getElementById('mmCopyCodeBtn'),
+    mmCopyShareLinkBtn: document.getElementById('mmCopyShareLinkBtn'),
+    mmExportCsvBtn: document.getElementById('mmExportCsvBtn'),
+    mmGradeWorkspace: document.getElementById('mmGradeWorkspace'),
+    mmGradeStudentTitle: document.getElementById('mmGradeStudentTitle'),
+    mmGradeStudentMeta: document.getElementById('mmGradeStudentMeta'),
+    mmPreviewFitBtn: document.getElementById('mmPreviewFitBtn'),
+    mmPreviewDownloadBtn: document.getElementById('mmPreviewDownloadBtn'),
+    mmClosePreviewBtn: document.getElementById('mmClosePreviewBtn'),
+    mmPreviewContainer: document.getElementById('mmPreviewContainer'),
+    mmGradeForm: document.getElementById('mmGradeForm'),
+    mmGradeSelectPills: document.getElementById('mmGradeSelectPills'),
+    mmGradeCommentInput: document.getElementById('mmGradeCommentInput'),
+    mmSaveGradeBtn: document.getElementById('mmSaveGradeBtn'),
+    mmGradeMessage: document.getElementById('mmGradeMessage'),
+    mmDetailSubCount: document.getElementById('mmDetailSubCount'),
+    mmDetailSubsBody: document.getElementById('mmDetailSubsBody'),
+    mmDetailSubsEmpty: document.getElementById('mmDetailSubsEmpty'),
+    mmDetailUnsubSection: document.getElementById('mmDetailUnsubSection'),
+    mmDetailUnsubCount: document.getElementById('mmDetailUnsubCount'),
+    mmDetailUnsubList: document.getElementById('mmDetailUnsubList'),
+
     // Teacher Console
     teacherBackendHint: document.getElementById('teacherBackendHint'),
     teacherRefreshBtn: document.getElementById('teacherRefreshBtn'),
+    openCreateMindmapBtn: document.getElementById('openCreateMindmapBtn'),
     openCreateAssignmentBtn: document.getElementById('openCreateAssignmentBtn'),
     teacherLoginNotice: document.getElementById('teacherLoginNotice'),
     teacherClassToolbar: document.getElementById('teacherClassToolbar'),
@@ -277,6 +370,9 @@
     teacherAssignmentsSection: document.getElementById('teacherAssignmentsSection'),
     teacherAssignmentList: document.getElementById('teacherAssignmentList'),
     teacherEmptyState: document.getElementById('teacherEmptyState'),
+    teacherMindmapsSection: document.getElementById('teacherMindmapsSection'),
+    teacherMindmapList: document.getElementById('teacherMindmapList'),
+    teacherMindmapEmpty: document.getElementById('teacherMindmapEmpty'),
     teacherRosterSection: document.getElementById('teacherRosterSection'),
     teacherRosterBody: document.getElementById('teacherRosterBody'),
     teacherRosterEmpty: document.getElementById('teacherRosterEmpty'),
@@ -533,8 +629,13 @@
     renderCategories();
     loadPassage(false);
 
-    const urlCode = new URLSearchParams(window.location.search).get('code');
-    if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get('code');
+    const urlMmCode = params.get('mmcode');
+    if (urlMmCode && /^[0-9]{6}$/.test(urlMmCode.trim())) {
+      switchView('mindmap');
+      openJoinMindmapModal(urlMmCode.trim());
+    } else if (urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
       dom.joinCodeInput.value = urlCode.trim();
       switchView('classroom');
     } else if (preferredView) {
@@ -1350,6 +1451,9 @@
     if (!dom.adminCreateUserModal.classList.contains('hidden')) return;
     if (!dom.pickClassesModal.classList.contains('hidden')) return;
     if (!dom.adminResetPwdModal.classList.contains('hidden')) return;
+    if (!dom.joinMindmapModal.classList.contains('hidden')) return;
+    if (!dom.createMindmapTaskModal.classList.contains('hidden')) return;
+    if (!dom.mindmapDetailModal.classList.contains('hidden')) return;
 
     dom.imeInput.focus({ preventScroll: true });
     dom.typingCard.classList.add('focused');
@@ -1629,6 +1733,7 @@
     const set = new Set();
     state.teacherStudentsCache.forEach((s) => { if (s.className && s.className !== '未分班') set.add(s.className); });
     state.teacherAssignmentsCache.forEach((a) => { if (a.class_name) set.add(a.class_name); });
+    state.teacherMindmapTasksCache.forEach((t) => { if (t.class_name) set.add(t.class_name); });
     return Array.from(set).sort();
   }
 
@@ -1657,24 +1762,31 @@
   function paintTeacherFilteredContent() {
     const selected = state.teacherSelectedClass;
     const allAsgns = state.teacherAssignmentsCache;
+    const allMmTasks = state.teacherMindmapTasksCache;
     const allStudents = state.teacherStudentsCache;
 
     const visibleAsgns = selected === 'all'
       ? allAsgns
       : allAsgns.filter((a) => a.class_name === selected);
+    const visibleMmTasks = selected === 'all'
+      ? allMmTasks
+      : allMmTasks.filter((t) => t.class_name === selected);
     const visibleStudents = selected === 'all'
       ? allStudents
       : allStudents.filter((s) => s.className === selected);
 
-    const activeCount = visibleAsgns.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
-    const totalSubs = visibleAsgns.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0);
+    const activeAsgnCount = visibleAsgns.filter((a) => a.is_active && (!a.expires_at || Date.now() <= new Date(a.expires_at).getTime())).length;
+    const activeMmCount = visibleMmTasks.filter((t) => t.is_active && (!t.expires_at || Date.now() <= new Date(t.expires_at).getTime())).length;
+    const totalSubs = visibleAsgns.reduce((acc, a) => acc + (a.submissions ? a.submissions.length : 0), 0)
+      + visibleMmTasks.reduce((acc, t) => acc + (t.submittedCount || 0), 0);
 
-    dom.tStatAssignments.textContent = String(visibleAsgns.length);
-    dom.tStatActive.textContent = String(activeCount);
+    dom.tStatAssignments.textContent = String(visibleAsgns.length + visibleMmTasks.length);
+    dom.tStatActive.textContent = String(activeAsgnCount + activeMmCount);
     dom.tStatSubmissions.textContent = String(totalSubs);
     dom.tStatStorageMode.textContent = `${visibleStudents.length} 人`;
 
     dom.teacherAssignmentsSection.classList.toggle('hidden', state.teacherSubTab !== 'assignments');
+    dom.teacherMindmapsSection.classList.toggle('hidden', state.teacherSubTab !== 'mindmaps');
     dom.teacherRosterSection.classList.toggle('hidden', state.teacherSubTab !== 'roster');
 
     // 渲染任務清單
@@ -1743,6 +1855,63 @@
         .join('');
     }
 
+    // 渲染腦圖任務清單
+    if (visibleMmTasks.length === 0) {
+      dom.teacherMindmapList.innerHTML = '';
+      dom.teacherMindmapEmpty.classList.remove('hidden');
+    } else {
+      dom.teacherMindmapEmpty.classList.add('hidden');
+      dom.teacherMindmapList.innerHTML = visibleMmTasks
+        .map((t) => {
+          const isExpired = t.expires_at && Date.now() > new Date(t.expires_at).getTime();
+          const statusTag = !t.is_active
+            ? '<span class="grade-chip muted">已暫停</span>'
+            : isExpired
+              ? '<span class="grade-chip danger">已過期</span>'
+              : '<span class="grade-chip green">開放中</span>';
+          const expLabel = t.expires_at ? `截止 ${formatDateShort(t.expires_at)}` : '永久有效';
+          const classStudentTotal = allStudents.filter((s) => s.className === t.class_name).length;
+          const completionText = classStudentTotal > 0
+            ? `${t.submittedCount} / ${classStudentTotal} 人`
+            : `${t.submittedCount} 人`;
+          const rootText = (t.template_data && t.template_data.text) || t.title;
+
+          return `
+            <article class="asgn-card" data-mm-id="${escapeHtml(t.id)}">
+              <div class="asgn-card-top">
+                <div>
+                  <div class="asgn-title-row">
+                    <span class="asgn-code-pill">代碼 ${escapeHtml(t.code)}</span>
+                    ${statusTag}
+                    <span class="pill-tag">${escapeHtml(t.class_name)}</span>
+                    <h3 class="asgn-title">🧠 ${escapeHtml(t.title)}</h3>
+                  </div>
+                  <div class="asgn-meta">
+                    <span>中心主題：${escapeHtml(rootText)}</span>
+                    ${t.description ? `<span>說明：${escapeHtml(t.description)}</span>` : ''}
+                    <span>${escapeHtml(expLabel)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="asgn-stats-row">
+                <div class="asgn-kpis">
+                  <span>已繳交：<strong>${completionText}</strong></span>
+                  <span>已批改：<strong>${t.gradedCount || 0} / ${t.submittedCount || 0} 份</strong></span>
+                </div>
+                <div class="asgn-actions">
+                  <button type="button" class="ghost-btn accent-ghost" data-mm-act="detail" data-id="${escapeHtml(t.id)}">👁️ 批改作品</button>
+                  <button type="button" class="ghost-btn" data-mm-act="link" data-code="${escapeHtml(t.code)}">🔗 複製連結</button>
+                  <button type="button" class="ghost-btn" data-mm-act="csv" data-id="${escapeHtml(t.id)}">⬇ Excel</button>
+                  <button type="button" class="ghost-btn" data-mm-act="toggle" data-id="${escapeHtml(t.id)}">${t.is_active ? '暫停' : '重開'}</button>
+                  <button type="button" class="ghost-btn danger-ghost" data-mm-act="delete" data-id="${escapeHtml(t.id)}">刪除</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
     // 渲染任教班級學生名單
     dom.teacherRosterEmpty.classList.toggle('hidden', visibleStudents.length > 0);
     dom.teacherRosterBody.innerHTML = visibleStudents
@@ -1767,6 +1936,7 @@
     const isTeacherNoClasses = user.role === 'teacher' && (!user.managedClasses || user.managedClasses.length === 0);
     dom.teacherLoginNotice.classList.toggle('hidden', !isTeacherNoClasses);
     dom.openCreateAssignmentBtn.disabled = isTeacherNoClasses;
+    dom.openCreateMindmapBtn.disabled = isTeacherNoClasses;
     dom.teacherClassToolbar.classList.toggle('hidden', isTeacherNoClasses);
 
     if (isTeacherNoClasses) {
@@ -1778,31 +1948,37 @@
       dom.teacherLoadingBox.classList.add('hidden');
       dom.teacherAssignmentList.innerHTML = '';
       dom.teacherEmptyState.classList.add('hidden');
+      dom.teacherMindmapsSection.classList.add('hidden');
       dom.teacherRosterSection.classList.add('hidden');
       return;
     }
 
     dom.teacherBackendHint.textContent = user.role === 'admin'
-      ? '檢視與管理全校各班級的打字測評任務、學生名單、繳交成績與請假補測。'
-      : `負責班級：${user.managedClasses.join('、')} · 可針對指定班級出題、查閱學生名單與匯出成績。`;
+      ? '檢視與管理全校各班級的打字測評、腦圖任務、學生名單與成績匯出。'
+      : `負責班級：${user.managedClasses.join('、')} · 可針對指定班級派發打字測評與腦圖任務、批改作品與匯出成績。`;
 
     // 立即顯示漏斗等待動畫並反饋按鈕狀態，避免老師在網路載入期間誤以為沒有點到或當機
     dom.teacherLoadingBox.classList.remove('hidden');
     dom.teacherAssignmentsSection.classList.add('hidden');
+    dom.teacherMindmapsSection.classList.add('hidden');
     dom.teacherRosterSection.classList.add('hidden');
     dom.teacherEmptyState.classList.add('hidden');
     dom.teacherRefreshBtn.disabled = true;
     dom.teacherRefreshBtn.textContent = '⏳ 載入中...';
 
     try {
-      const [list, students] = await Promise.all([
+      const [list, mmTasks, students] = await Promise.all([
         Storage.listTeacherAssignments(),
+        Storage.listTeacherMindmapTasks(),
         Storage.listClassStudents(user.role === 'teacher' ? user.managedClasses : []),
       ]);
       // 老師端僅顯示負責班級的任務
       state.teacherAssignmentsCache = user.role === 'teacher'
         ? list.filter((a) => user.managedClasses.includes(a.class_name))
         : list;
+      state.teacherMindmapTasksCache = user.role === 'teacher'
+        ? mmTasks.filter((t) => user.managedClasses.includes(t.class_name))
+        : mmTasks;
       state.teacherStudentsCache = students;
 
       dom.teacherLoadingBox.classList.add('hidden');
@@ -2207,7 +2383,11 @@
     else if (viewName === 'leaderboard') renderLeaderboardView();
     else if (viewName === 'teacher') renderTeacherView();
     else if (viewName === 'admin') renderAdminView();
-    else if (viewName === 'classroom') {
+    else if (viewName === 'mindmap') {
+      ensureStudentMindmapEditor();
+      window.setTimeout(() => { if (mmEditor) mmEditor.fitToView(); }, 40);
+      renderStudentClassMindmapTasks();
+    } else if (viewName === 'classroom') {
       dom.joinClassroomMessage.classList.add('hidden');
       if (user.role !== 'guest') {
         if (user.className) dom.joinClassInput.value = user.className;
@@ -2518,11 +2698,14 @@
     dom.authModal.classList.add('hidden');
     dom.gatePasswordInput.value = '';
     state.activeAssignment = null;
+    state.activeMindmapTask = null;
     state.teacherAssignmentsCache = [];
+    state.teacherMindmapTasksCache = [];
     state.teacherStudentsCache = [];
     state.adminUsersCache = [];
     state.adminSelectedUserIds.clear();
     updateActiveAssignmentBanner();
+    updateMindmapTaskBanner();
     showAuthGate();
   }
 
@@ -3390,13 +3573,604 @@
     renderLeaderboardView();
   });
 
+  // ======================== 互動腦圖：學生端編輯、作業交卷與教師批改 ========================
+  let mmEditor = null;
+  let mmPreviewInstance = null;
+
+  const MM_SKELETON_PRESETS = {
+    blank: { root: '我的主題', branches: '' },
+    reading: { root: '讀書心得', branches: '書名與作者, 主要角色, 精彩情節, 我的感想' },
+    essay: { root: '作文構思', branches: '起因, 經過, 高潮, 結尾與收穫' },
+    science: { root: '自然觀察筆記', branches: '外型特徵, 生活環境, 習性特點, 有趣發現' },
+  };
+
+  function buildMindmapShareLink(code) {
+    const base = window.location.href.split('?')[0].split('#')[0];
+    return `${base}?mmcode=${encodeURIComponent(code)}`;
+  }
+
+  function renderMindmapColorSwatches(activeHex) {
+    if (!Mindmap || !dom.mmColorSwatches) return;
+    dom.mmColorSwatches.innerHTML = Mindmap.PALETTE
+      .map((p) => {
+        const isActive = activeHex && activeHex.toLowerCase() === p.hex.toLowerCase();
+        return `<button type="button" class="mm-color-dot${isActive ? ' active' : ''}" data-mm-color="${p.hex}" style="background:${p.hex}" title="${p.name}" aria-label="${p.name}"></button>`;
+      })
+      .join('');
+  }
+
+  function ensureStudentMindmapEditor() {
+    if (mmEditor || !Mindmap || !dom.mmCanvasContainer) return;
+    mmEditor = Mindmap.createInstance(dom.mmCanvasContainer, {
+      readOnly: false,
+      layout: 'balanced',
+      onChange: (info) => {
+        dom.mmNodeCounter.textContent = `節點數：${info.nodeCount}`;
+        dom.mmUndoBtn.disabled = !info.canUndo;
+        dom.mmRedoBtn.disabled = !info.canRedo;
+        if (!state.activeMindmapTask) {
+          Storage.saveMindmapDraft(info.tree);
+        }
+      },
+      onSelect: (node, isRoot) => {
+        dom.mmDeleteNodeBtn.disabled = Boolean(isRoot);
+        dom.mmMoveUpBtn.disabled = Boolean(isRoot);
+        dom.mmMoveDownBtn.disabled = Boolean(isRoot);
+        renderMindmapColorSwatches(node && node.color);
+      },
+      onZoomChange: (pct) => {
+        dom.mmZoomLabel.textContent = `${pct}%`;
+      },
+    });
+
+    const draft = Storage.loadMindmapDraft();
+    mmEditor.setData(draft || Mindmap.createDefaultTree(), true);
+    renderMindmapColorSwatches(Mindmap.PALETTE[0].hex);
+  }
+
+  function updateMindmapTaskBanner() {
+    const active = state.activeMindmapTask;
+    dom.mmTaskBanner.classList.toggle('hidden', !active);
+    dom.mmFreeBar.classList.toggle('hidden', Boolean(active));
+
+    if (!active) {
+      dom.mmTaskFeedbackChip.classList.add('hidden');
+      return;
+    }
+
+    const { task, studentName, studentNo, className, submission } = active;
+    dom.mmBannerCode.textContent = `代碼 ${task.code}`;
+    dom.mmBannerTitle.textContent = `${task.title} · ${task.class_name}`;
+    const noText = studentNo ? `（${className || task.class_name} ${studentNo}號）` : '';
+    dom.mmBannerMeta.textContent = `學生：${studentName}${noText}`;
+    dom.mmBannerDesc.textContent = task.description ? `要求：${task.description}` : '';
+
+    if (submission && (submission.teacher_grade || submission.teacher_comment)) {
+      const gradeTxt = submission.teacher_grade ? `等第 ${submission.teacher_grade}` : '';
+      const commentTxt = submission.teacher_comment ? ` · 評語：${submission.teacher_comment}` : '';
+      dom.mmTaskFeedbackChip.textContent = `🏆 老師批改：${gradeTxt}${commentTxt}`;
+      dom.mmTaskFeedbackChip.classList.remove('hidden');
+    } else if (submission) {
+      dom.mmTaskFeedbackChip.textContent = '✓ 已繳交（可修改後再次提交更新）';
+      dom.mmTaskFeedbackChip.classList.remove('hidden');
+    } else {
+      dom.mmTaskFeedbackChip.classList.add('hidden');
+    }
+  }
+
+  function enterMindmapTaskMode(res, fallbackClass, fallbackNo, fallbackName) {
+    ensureStudentMindmapEditor();
+    const task = res.task;
+    const sub = res.existing_submission || null;
+    const resolvedClass = (res.resolved_class || fallbackClass || task.class_name || '').toUpperCase();
+    const resolvedNo = res.resolved_no || fallbackNo || '';
+    const resolvedName = res.resolved_name || fallbackName || `${resolvedClass} ${resolvedNo}號`.trim();
+
+    state.activeMindmapTask = {
+      task,
+      studentName: resolvedName,
+      studentNo: resolvedNo,
+      className: resolvedClass,
+      submission: sub,
+    };
+
+    const initialData = (sub && sub.map_data) ? sub.map_data : task.template_data;
+    mmEditor.setData(initialData || Mindmap.createDefaultTree(), true);
+    updateMindmapTaskBanner();
+    window.setTimeout(() => { if (mmEditor) mmEditor.fitToView(); }, 50);
+  }
+
+  async function renderStudentClassMindmapTasks() {
+    const user = Storage.getUser();
+    if (!user || user.role !== 'student' || state.activeMindmapTask) {
+      dom.mmMyTasksBar.classList.add('hidden');
+      return;
+    }
+    const list = await Storage.listStudentClassMindmapTasks();
+    if (!list || list.length === 0) {
+      dom.mmMyTasksBar.classList.add('hidden');
+      return;
+    }
+    dom.mmMyTasksBar.classList.remove('hidden');
+    dom.mmMyTaskPills.innerHTML = list
+      .map((t) => {
+        const sub = t.mySubmission;
+        const badge = sub
+          ? (sub.teacher_grade ? `<span class="grade-chip gold">${escapeHtml(sub.teacher_grade)}</span>` : '<span class="grade-chip green">已交</span>')
+          : '<span class="grade-chip muted">待做</span>';
+        return `<button type="button" class="mm-task-pill" data-open-mm-code="${escapeHtml(t.code)}">🧠 ${escapeHtml(t.title)} ${badge}</button>`;
+      })
+      .join('');
+  }
+
+  function openJoinMindmapModal(prefillCode) {
+    const user = Storage.getUser();
+    dom.mmJoinCodeInput.value = prefillCode || '';
+    if (user && user.role !== 'guest') {
+      if (user.className) dom.mmJoinClassInput.value = user.className;
+      if (user.studentNo) dom.mmJoinNoInput.value = user.studentNo;
+      if (user.displayName) dom.mmJoinNameInput.value = user.displayName;
+    }
+    dom.mmJoinMessage.classList.add('hidden');
+    dom.joinMindmapModal.classList.remove('hidden');
+    window.setTimeout(() => {
+      if (prefillCode) dom.mmJoinClassInput.focus();
+      else dom.mmJoinCodeInput.focus();
+    }, 40);
+  }
+
+  function closeJoinMindmapModal() {
+    dom.joinMindmapModal.classList.add('hidden');
+  }
+
+  dom.mmOpenJoinBtn.addEventListener('click', () => openJoinMindmapModal(''));
+  dom.closeJoinMindmapModal.addEventListener('click', closeJoinMindmapModal);
+  dom.cancelJoinMindmapBtn.addEventListener('click', closeJoinMindmapModal);
+
+  dom.mmMyTaskPills.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-open-mm-code]');
+    if (!btn) return;
+    const user = Storage.getUser();
+    const code = btn.dataset.openMmCode;
+    const res = await Storage.lookupMindmapTaskByCode(
+      code,
+      user ? user.displayName : '',
+      user ? user.className : '',
+      user ? user.studentNo : ''
+    );
+    if (!res || !res.ok) {
+      alert((res && res.error) || '無法載入此腦圖任務');
+      return;
+    }
+    enterMindmapTaskMode(res, user && user.className, user && user.studentNo, user && user.displayName);
+  });
+
+  dom.joinMindmapForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = dom.mmJoinCodeInput.value.trim();
+    const cls = dom.mmJoinClassInput.value.trim().toUpperCase();
+    const no = dom.mmJoinNoInput.value.trim();
+    const name = dom.mmJoinNameInput.value.trim();
+
+    dom.mmJoinMessage.classList.remove('hidden');
+    dom.mmJoinMessage.textContent = '正在查詢腦圖任務...';
+    dom.submitJoinMindmapBtn.disabled = true;
+
+    const res = await Storage.lookupMindmapTaskByCode(code, name, cls, no);
+    dom.submitJoinMindmapBtn.disabled = false;
+
+    if (!res || !res.ok) {
+      dom.mmJoinMessage.textContent = '❌ ' + ((res && res.error) || '無法領取腦圖任務');
+      return;
+    }
+    closeJoinMindmapModal();
+    enterMindmapTaskMode(res, cls, no, name);
+  });
+
+  dom.mmSubmitWorkBtn.addEventListener('click', async () => {
+    if (!state.activeMindmapTask || !mmEditor) return;
+    const { task, studentName, studentNo, className } = state.activeMindmapTask;
+    const mapData = mmEditor.getData();
+    const nodeCount = mmEditor.getNodeCount();
+
+    dom.mmSubmitWorkBtn.disabled = true;
+    dom.mmSubmitWorkBtn.textContent = '⏳ 提交中...';
+    try {
+      const res = await Storage.submitMindmapWork({
+        code: task.code,
+        studentName,
+        studentNo,
+        className,
+        mapData,
+        nodeCount,
+      });
+      if (!res || !res.ok) {
+        alert('❌ 提交失敗：' + ((res && res.error) || '請稍後再試'));
+        return;
+      }
+      state.activeMindmapTask.submission = Object.assign(
+        {},
+        state.activeMindmapTask.submission || {},
+        { id: res.submission_id, map_data: mapData, node_count: nodeCount, updated_at: res.updated_at }
+      );
+      updateMindmapTaskBanner();
+      alert(`✅ 腦圖作品已成功提交給老師！（共 ${nodeCount} 個節點）`);
+    } finally {
+      dom.mmSubmitWorkBtn.disabled = false;
+      dom.mmSubmitWorkBtn.textContent = '📤 提交給老師';
+    }
+  });
+
+  dom.mmExitTaskBtn.addEventListener('click', () => {
+    if (!confirm('確定要離開目前的腦圖作業模式，回到自由創作畫布嗎？')) return;
+    state.activeMindmapTask = null;
+    updateMindmapTaskBanner();
+    const draft = Storage.loadMindmapDraft();
+    if (mmEditor) mmEditor.setData(draft || Mindmap.createDefaultTree(), true);
+    renderStudentClassMindmapTasks();
+  });
+
+  dom.mmResetCanvasBtn.addEventListener('click', () => {
+    if (!confirm('確定要清空目前畫布，重新建立一張新的空白腦圖嗎？')) return;
+    ensureStudentMindmapEditor();
+    mmEditor.setData(Mindmap.createDefaultTree(), true);
+  });
+
+  // 腦圖工具列按鈕綁定
+  dom.mmAddChildBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.addChild(); });
+  dom.mmAddSiblingBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.addSibling(); });
+  dom.mmEditNodeBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.editSelected(); });
+  dom.mmMoveUpBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.moveSelected(-1); });
+  dom.mmMoveDownBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.moveSelected(1); });
+  dom.mmDeleteNodeBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.deleteSelected(); });
+  dom.mmUndoBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.undo(); });
+  dom.mmRedoBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.redo(); });
+  dom.mmZoomOutBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.zoomBy(-0.15); });
+  dom.mmZoomInBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.zoomBy(0.15); });
+  dom.mmFitBtn.addEventListener('click', () => { ensureStudentMindmapEditor(); mmEditor.fitToView(); });
+
+  dom.mmColorSwatches.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mm-color]');
+    if (!btn || !mmEditor) return;
+    mmEditor.setSelectedColor(btn.dataset.mmColor);
+  });
+
+  dom.mmLayoutSelector.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mm-layout]');
+    if (!btn || !mmEditor) return;
+    dom.mmLayoutSelector.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    mmEditor.setLayout(btn.dataset.mmLayout);
+  });
+
+  dom.mmExportPngBtn.addEventListener('click', () => {
+    ensureStudentMindmapEditor();
+    const user = Storage.getUser();
+    const active = state.activeMindmapTask;
+    const title = active ? active.task.title : (mmEditor.getData().text || '我的腦圖');
+    const author = active ? active.studentName : (user ? user.displayName : '');
+    const footer = `TypeFlow 腦圖 · ${title}${author ? ' · ' + author : ''}`;
+    mmEditor.exportPng(`TypeFlow_腦圖_${title}`, footer);
+  });
+
+  // ======================== 教師後台：建立與批改腦圖任務 ========================
+  function populateMindmapClassSelector() {
+    const user = Storage.getUser();
+    const classes = getTeacherAvailableClasses();
+    dom.mmTaskClassSelect.innerHTML = '';
+
+    classes.forEach((cls) => {
+      const opt = document.createElement('option');
+      opt.value = cls;
+      opt.textContent = cls;
+      dom.mmTaskClassSelect.appendChild(opt);
+    });
+
+    if (user && user.role === 'admin') {
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__';
+      customOpt.textContent = '＋ 手動輸入其他班級...';
+      dom.mmTaskClassSelect.appendChild(customOpt);
+    }
+
+    if (state.teacherSelectedClass !== 'all' && classes.includes(state.teacherSelectedClass)) {
+      dom.mmTaskClassSelect.value = state.teacherSelectedClass;
+    }
+
+    const useCustom = dom.mmTaskClassSelect.value === '__custom__' || classes.length === 0;
+    dom.mmTaskClassInput.classList.toggle('hidden', !useCustom);
+    dom.mmTaskClassInput.required = useCustom;
+    if (!useCustom) dom.mmTaskClassInput.value = '';
+  }
+
+  dom.mmTaskClassSelect.addEventListener('change', () => {
+    const useCustom = dom.mmTaskClassSelect.value === '__custom__';
+    dom.mmTaskClassInput.classList.toggle('hidden', !useCustom);
+    dom.mmTaskClassInput.required = useCustom;
+    if (useCustom) dom.mmTaskClassInput.focus();
+  });
+
+  dom.openCreateMindmapBtn.addEventListener('click', () => {
+    dom.mmTaskTitleInput.value = '';
+    dom.mmTaskRootInput.value = '';
+    dom.mmTaskBranchesInput.value = '';
+    dom.mmTaskDescInput.value = '';
+    dom.createMindmapMessage.classList.add('hidden');
+    populateMindmapClassSelector();
+    dom.createMindmapTaskModal.classList.remove('hidden');
+    dom.mmTaskTitleInput.focus();
+  });
+
+  function closeCreateMindmapModal() {
+    dom.createMindmapTaskModal.classList.add('hidden');
+  }
+  dom.closeCreateMindmapModal.addEventListener('click', closeCreateMindmapModal);
+  dom.cancelCreateMindmapBtn.addEventListener('click', closeCreateMindmapModal);
+
+  dom.mmTaskPresetPills.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mm-preset]');
+    if (!btn) return;
+    const preset = MM_SKELETON_PRESETS[btn.dataset.mmPreset];
+    if (!preset) return;
+    if (!dom.mmTaskRootInput.value.trim()) dom.mmTaskRootInput.value = preset.root;
+    dom.mmTaskBranchesInput.value = preset.branches;
+  });
+
+  dom.createMindmapTaskForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    dom.submitCreateMindmapBtn.disabled = true;
+    dom.createMindmapMessage.classList.remove('hidden');
+    dom.createMindmapMessage.textContent = '正在發佈腦圖任務...';
+
+    try {
+      const selectedClass = dom.mmTaskClassSelect.value === '__custom__'
+        ? dom.mmTaskClassInput.value.trim()
+        : dom.mmTaskClassSelect.value;
+
+      const templateData = Mindmap.buildTreeFromSkeleton(
+        dom.mmTaskRootInput.value || dom.mmTaskTitleInput.value,
+        dom.mmTaskBranchesInput.value
+      );
+
+      const created = await Storage.createMindmapTask({
+        title: dom.mmTaskTitleInput.value,
+        description: dom.mmTaskDescInput.value,
+        className: selectedClass,
+        templateData,
+        validDays: Number(dom.mmTaskValidDaysSelect.value),
+      });
+
+      closeCreateMindmapModal();
+      state.teacherSubTab = 'mindmaps';
+      dom.teacherSubTabs.querySelectorAll('.seg-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.teacherTab === 'mindmaps')
+      );
+      await renderTeacherView();
+      openMindmapTaskDetail(created.id);
+    } catch (err) {
+      dom.createMindmapMessage.textContent = '❌ 發佈失敗：' + (err.message || '請確認已執行腦圖資料表 SQL');
+    } finally {
+      dom.submitCreateMindmapBtn.disabled = false;
+    }
+  });
+
+  function paintGradeSelectPills() {
+    dom.mmGradeSelectPills.querySelectorAll('button[data-grade]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.grade === state.gradingSelectedGrade);
+    });
+  }
+
+  function openStudentMindmapPreview(sub) {
+    if (!sub || !Mindmap) return;
+    state.gradingSubmissionId = sub.id;
+    state.gradingSelectedGrade = sub.teacher_grade || '';
+    dom.mmGradeStudentTitle.textContent = `${sub.student_no ? sub.student_no + '號 ' : ''}${sub.student_name} 的腦圖作品`;
+    dom.mmGradeStudentMeta.textContent = `節點數：${sub.node_count || 1} · 提交時間：${formatDateShort(sub.updated_at || sub.submitted_at)}`;
+    dom.mmGradeCommentInput.value = sub.teacher_comment || '';
+    dom.mmGradeMessage.classList.add('hidden');
+    paintGradeSelectPills();
+    dom.mmGradeWorkspace.classList.remove('hidden');
+
+    if (!mmPreviewInstance) {
+      mmPreviewInstance = Mindmap.createInstance(dom.mmPreviewContainer, {
+        readOnly: true,
+        layout: 'balanced',
+      });
+    }
+    mmPreviewInstance.setData(sub.map_data || Mindmap.createDefaultTree(), true);
+    window.setTimeout(() => { if (mmPreviewInstance) mmPreviewInstance.fitToView(); }, 50);
+  }
+
+  function openMindmapTaskDetail(taskId) {
+    const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(taskId));
+    if (!task) return;
+    state.detailMindmapTaskId = task.id;
+    state.gradingSubmissionId = null;
+    dom.mmGradeWorkspace.classList.add('hidden');
+
+    dom.mmDetailBadge.textContent = `${task.class_name} · 腦圖任務`;
+    dom.mmDetailTitle.textContent = task.title;
+    dom.mmDetailBigCode.textContent = task.code;
+
+    const subs = task.submissions || [];
+    dom.mmDetailSubCount.textContent = String(subs.length);
+    dom.mmDetailSubsEmpty.classList.toggle('hidden', subs.length > 0);
+
+    dom.mmDetailSubsBody.innerHTML = subs
+      .map((s) => {
+        const gChip = s.teacher_grade
+          ? `<span class="grade-chip ${s.teacher_grade === 'S' || s.teacher_grade === 'A' ? 'gold' : (s.teacher_grade === '待加強' ? 'danger' : 'green')}">${escapeHtml(s.teacher_grade)}</span>`
+          : '<span class="grade-chip muted">未批改</span>';
+        return `
+          <tr>
+            <td class="mono">${escapeHtml(s.student_no || '-')}</td>
+            <td><strong>${escapeHtml(s.student_name)}</strong></td>
+            <td class="mono">${s.node_count || 1} 個</td>
+            <td>${gChip}</td>
+            <td>${escapeHtml(s.teacher_comment || '-')}</td>
+            <td>${escapeHtml(formatDateShort(s.updated_at || s.submitted_at))}</td>
+            <td>
+              <div class="admin-row-actions">
+                <button type="button" class="ghost-btn accent-ghost tiny-btn" data-mm-grade-sub="${escapeHtml(s.id)}">👁️ 檢視／批改</button>
+                <button type="button" class="ghost-btn danger-ghost tiny-btn" data-mm-del-sub="${escapeHtml(s.id)}">刪除</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    // 計算尚未繳交的同班學生
+    const classRoster = state.teacherStudentsCache.filter((s) => s.className === task.class_name);
+    const submittedNames = new Set(subs.map((s) => (s.student_name || '').trim().toLowerCase()));
+    const submittedIds = new Set(subs.map((s) => s.student_id).filter(Boolean));
+    const unsubmitted = classRoster.filter(
+      (s) => !submittedIds.has(s.id) && !submittedNames.has((s.displayName || '').trim().toLowerCase())
+    );
+
+    dom.mmDetailUnsubSection.classList.toggle('hidden', classRoster.length === 0);
+    dom.mmDetailUnsubCount.textContent = String(unsubmitted.length);
+    if (unsubmitted.length === 0) {
+      dom.mmDetailUnsubList.innerHTML = '<span style="color:var(--correct);font-weight:700;">🎉 全班皆已繳交腦圖作品！</span>';
+    } else {
+      dom.mmDetailUnsubList.innerHTML = unsubmitted
+        .map((s) => {
+          const noPrefix = s.studentNo ? `${escapeHtml(s.studentNo)}號 ` : '';
+          return `<span class="unsub-chip">${noPrefix}${escapeHtml(s.displayName)}</span>`;
+        })
+        .join('');
+    }
+
+    dom.mindmapDetailModal.classList.remove('hidden');
+  }
+
+  dom.teacherMindmapList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-mm-act]');
+    if (!btn) return;
+    const act = btn.dataset.mmAct;
+    const id = btn.dataset.id;
+
+    if (act === 'detail') {
+      openMindmapTaskDetail(id);
+    } else if (act === 'link') {
+      copyTextFeedback(btn, buildMindmapShareLink(btn.dataset.code), '✓ 已複製連結');
+    } else if (act === 'csv') {
+      const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(id));
+      if (task) Storage.exportMindmapSubmissionsCsv(task);
+    } else if (act === 'toggle') {
+      const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(id));
+      if (task) {
+        await Storage.toggleMindmapTaskActive(id, !task.is_active);
+        renderTeacherView();
+      }
+    } else if (act === 'delete') {
+      if (confirm('確定要刪除此腦圖任務與所有學生已繳交的作品嗎？')) {
+        await Storage.deleteMindmapTask(id);
+        renderTeacherView();
+      }
+    }
+  });
+
+  dom.closeMmDetailModal.addEventListener('click', () => {
+    dom.mindmapDetailModal.classList.add('hidden');
+  });
+
+  dom.mmCopyCodeBtn.addEventListener('click', () => {
+    copyTextFeedback(dom.mmCopyCodeBtn, dom.mmDetailBigCode.textContent.trim(), '✓ 已複製代碼');
+  });
+
+  dom.mmCopyShareLinkBtn.addEventListener('click', () => {
+    copyTextFeedback(dom.mmCopyShareLinkBtn, buildMindmapShareLink(dom.mmDetailBigCode.textContent.trim()), '✓ 已複製直達連結');
+  });
+
+  dom.mmExportCsvBtn.addEventListener('click', () => {
+    const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(state.detailMindmapTaskId));
+    if (task) Storage.exportMindmapSubmissionsCsv(task);
+  });
+
+  dom.mmDetailSubsBody.addEventListener('click', async (e) => {
+    const gradeBtn = e.target.closest('button[data-mm-grade-sub]');
+    if (gradeBtn) {
+      const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(state.detailMindmapTaskId));
+      const sub = task && (task.submissions || []).find((s) => String(s.id) === String(gradeBtn.dataset.mmGradeSub));
+      if (sub) openStudentMindmapPreview(sub);
+      return;
+    }
+    const delBtn = e.target.closest('button[data-mm-del-sub]');
+    if (delBtn) {
+      if (!confirm('確定要刪除這位學生的腦圖繳交紀錄嗎？')) return;
+      await Storage.deleteMindmapSubmission(delBtn.dataset.mmDelSub);
+      await renderTeacherView();
+      openMindmapTaskDetail(state.detailMindmapTaskId);
+    }
+  });
+
+  dom.mmPreviewFitBtn.addEventListener('click', () => {
+    if (mmPreviewInstance) mmPreviewInstance.fitToView();
+  });
+
+  dom.mmPreviewDownloadBtn.addEventListener('click', () => {
+    if (!mmPreviewInstance) return;
+    const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(state.detailMindmapTaskId));
+    const sub = task && (task.submissions || []).find((s) => String(s.id) === String(state.gradingSubmissionId));
+    const fname = `TypeFlow_腦圖_${task ? task.class_name : ''}_${sub ? sub.student_name : '作品'}`;
+    const footer = `${task ? task.title : ''} · ${sub ? sub.student_name : ''}`;
+    mmPreviewInstance.exportPng(fname, footer);
+  });
+
+  dom.mmClosePreviewBtn.addEventListener('click', () => {
+    dom.mmGradeWorkspace.classList.add('hidden');
+  });
+
+  dom.mmGradeSelectPills.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-grade]');
+    if (!btn) return;
+    state.gradingSelectedGrade = btn.dataset.grade;
+    paintGradeSelectPills();
+  });
+
+  dom.mmGradeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.gradingSubmissionId) return;
+    dom.mmSaveGradeBtn.disabled = true;
+    dom.mmGradeMessage.classList.remove('hidden');
+    dom.mmGradeMessage.textContent = '正在儲存批改結果...';
+    try {
+      await Storage.gradeMindmapSubmission(
+        state.gradingSubmissionId,
+        state.gradingSelectedGrade,
+        dom.mmGradeCommentInput.value
+      );
+      await renderTeacherView();
+      const keptSubId = state.gradingSubmissionId;
+      openMindmapTaskDetail(state.detailMindmapTaskId);
+      const task = state.teacherMindmapTasksCache.find((t) => String(t.id) === String(state.detailMindmapTaskId));
+      const updatedSub = task && (task.submissions || []).find((s) => String(s.id) === String(keptSubId));
+      if (updatedSub) {
+        openStudentMindmapPreview(updatedSub);
+        dom.mmGradeMessage.classList.remove('hidden');
+        dom.mmGradeMessage.textContent = '✅ 已儲存等第與評語！';
+      }
+    } catch (err) {
+      dom.mmGradeMessage.textContent = '❌ 儲存失敗：' + (err.message || '請稍後再試');
+    } finally {
+      dom.mmSaveGradeBtn.disabled = false;
+    }
+  });
+
   // ======================== 啟動初始化 ========================
   async function bootstrap() {
     applyPrefs();
     await Storage.init();
 
-    // 若網址帶有 ?code=123456 且尚未登入，直接以訪客進入課堂代碼頁，免登入也能快速交作業
-    const urlCode = new URLSearchParams(window.location.search).get('code');
+    // 若網址帶有 ?code=123456 或 ?mmcode=123456 且尚未登入，直接以訪客進入對應頁面
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get('code');
+    const urlMmCode = params.get('mmcode');
+    if (!Storage.isLoggedIn() && urlMmCode && /^[0-9]{6}$/.test(urlMmCode.trim())) {
+      Storage.enterGuestMode();
+      enterAuthenticatedApp('mindmap');
+      return;
+    }
     if (!Storage.isLoggedIn() && urlCode && /^[0-9]{6}$/.test(urlCode.trim())) {
       Storage.enterGuestMode();
       enterAuthenticatedApp('classroom');
