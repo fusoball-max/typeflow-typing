@@ -107,6 +107,7 @@
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     themeIcon: document.getElementById('themeIcon'),
     authOpenBtn: document.getElementById('authOpenBtn'),
+    topbarLogoutBtn: document.getElementById('topbarLogoutBtn'),
     backendStatusDot: document.getElementById('backendStatusDot'),
     topbarRoleBadge: document.getElementById('topbarRoleBadge'),
     accountLabel: document.getElementById('accountLabel'),
@@ -480,6 +481,7 @@
 
     const isGuestUser = user.role === 'guest';
     dom.accountLabel.textContent = isGuestUser ? '登入帳號' : user.displayName;
+    dom.topbarLogoutBtn.classList.toggle('hidden', isGuestUser);
     dom.backendStatusDot.classList.toggle('cloud', isCloud && user.isCloud);
 
     const roleLabel = Storage.getRoleLabel(user.role);
@@ -2508,12 +2510,24 @@
     }
   });
 
-  dom.logoutBtn.addEventListener('click', async () => {
+  async function performLogout() {
     await Storage.signOut();
     dom.authModal.classList.add('hidden');
+    dom.gatePasswordInput.value = '';
     state.activeAssignment = null;
+    state.teacherAssignmentsCache = [];
+    state.teacherStudentsCache = [];
+    state.adminUsersCache = [];
+    state.adminSelectedUserIds.clear();
     updateActiveAssignmentBanner();
     showAuthGate();
+  }
+
+  dom.logoutBtn.addEventListener('click', performLogout);
+  dom.topbarLogoutBtn.addEventListener('click', () => {
+    if (confirm('確定要登出目前帳號嗎？')) {
+      performLogout();
+    }
   });
 
   // 自主修改登入密碼

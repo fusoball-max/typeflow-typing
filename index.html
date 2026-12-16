@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216c" />
-  <link rel="stylesheet" href="css/style.css?v=20261216c" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216d" />
+  <link rel="stylesheet" href="css/style.css?v=20261216d" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -195,10 +195,13 @@
         <button class="icon-btn" id="themeToggleBtn" title="切換日間活潑／星空護眼主題">
           <span class="icon-label" id="themeIcon">🌙</span>
         </button>
-        <button class="account-btn" id="authOpenBtn">
+        <button class="account-btn" id="authOpenBtn" title="個人資料與修改密碼">
           <span class="status-dot" id="backendStatusDot"></span>
           <span class="role-mini-badge" id="topbarRoleBadge">學生</span>
           <span id="accountLabel">未登入</span>
+        </button>
+        <button type="button" class="topbar-logout-btn hidden" id="topbarLogoutBtn" title="登出目前帳號">
+          登出
         </button>
       </div>
     </header>
@@ -1227,12 +1230,12 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261216c"></script>
-  <script src="js/ime-data.js?v=20261216c"></script>
-  <script src="js/texts.js?v=20261216c"></script>
-  <script src="js/engine.js?v=20261216c"></script>
-  <script src="js/storage.js?v=20261216c"></script>
-  <script src="js/keyboard.js?v=20261216c"></script>
-  <script src="js/app.js?v=20261216c"></script>
+  <script src="js/config.js?v=20261216d"></script>
+  <script src="js/ime-data.js?v=20261216d"></script>
+  <script src="js/texts.js?v=20261216d"></script>
+  <script src="js/engine.js?v=20261216d"></script>
+  <script src="js/storage.js?v=20261216d"></script>
+  <script src="js/keyboard.js?v=20261216d"></script>
+  <script src="js/app.js?v=20261216d"></script>
 </body>
 </html>
