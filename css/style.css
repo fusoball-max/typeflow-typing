@@ -1218,9 +1218,21 @@ button, input, textarea, select {
 
 .kb-key .kb-sub {
   font-family: var(--font-sans);
-  font-size: 0.62rem;
+  font-size: 0.68rem;
+  font-weight: 700;
   color: var(--text-muted);
   line-height: 1;
+  margin-bottom: 1px;
+}
+
+.kb-key .kb-main {
+  line-height: 1.05;
+}
+
+.kb-key.target-next .kb-sub,
+.kb-key.target-shift .kb-sub,
+.kb-key.pressed .kb-sub {
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .kb-key.w-15 { flex: 1.5; }

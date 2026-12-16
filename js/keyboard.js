@@ -4,19 +4,19 @@
 (function () {
   const KEYBOARD_ROWS = [
     [
-      { code: 'Backquote', label: '`', finger: 'pinky' },
-      { code: 'Digit1', label: '1', finger: 'pinky' },
-      { code: 'Digit2', label: '2', finger: 'ring' },
-      { code: 'Digit3', label: '3', finger: 'middle' },
-      { code: 'Digit4', label: '4', finger: 'index-l' },
-      { code: 'Digit5', label: '5', finger: 'index-l' },
-      { code: 'Digit6', label: '6', finger: 'index-r' },
-      { code: 'Digit7', label: '7', finger: 'index-r' },
-      { code: 'Digit8', label: '8', finger: 'middle' },
-      { code: 'Digit9', label: '9', finger: 'ring' },
-      { code: 'Digit0', label: '0', finger: 'pinky' },
-      { code: 'Minus', label: '-', finger: 'pinky' },
-      { code: 'Equal', label: '=', finger: 'pinky' },
+      { code: 'Backquote', label: '`', enSub: '~', zhSub: '～', finger: 'pinky' },
+      { code: 'Digit1', label: '1', enSub: '!', zhSub: '！', finger: 'pinky' },
+      { code: 'Digit2', label: '2', enSub: '@', finger: 'ring' },
+      { code: 'Digit3', label: '3', enSub: '#', finger: 'middle' },
+      { code: 'Digit4', label: '4', enSub: '$', finger: 'index-l' },
+      { code: 'Digit5', label: '5', enSub: '%', finger: 'index-l' },
+      { code: 'Digit6', label: '6', enSub: '^', zhSub: '…', finger: 'index-r' },
+      { code: 'Digit7', label: '7', enSub: '&', finger: 'index-r' },
+      { code: 'Digit8', label: '8', enSub: '*', finger: 'middle' },
+      { code: 'Digit9', label: '9', enSub: '(', zhSub: '（', finger: 'ring' },
+      { code: 'Digit0', label: '0', enSub: ')', zhSub: '）', finger: 'pinky' },
+      { code: 'Minus', label: '-', enSub: '_', zhSub: '—', finger: 'pinky' },
+      { code: 'Equal', label: '=', enSub: '+', finger: 'pinky' },
       { code: 'Backspace', label: '⌫', width: 'w-18' },
     ],
     [
@@ -31,9 +31,9 @@
       { code: 'KeyI', label: 'I', finger: 'middle' },
       { code: 'KeyO', label: 'O', finger: 'ring' },
       { code: 'KeyP', label: 'P', finger: 'pinky' },
-      { code: 'BracketLeft', label: '[', finger: 'pinky' },
-      { code: 'BracketRight', label: ']', finger: 'pinky' },
-      { code: 'Backslash', label: '\\', width: 'w-15', finger: 'pinky' },
+      { code: 'BracketLeft', label: '[', enSub: '{', zhSub: '「', finger: 'pinky' },
+      { code: 'BracketRight', label: ']', enSub: '}', zhSub: '」', finger: 'pinky' },
+      { code: 'Backslash', label: '\\', enSub: '|', zhSub: '、', width: 'w-15', finger: 'pinky' },
     ],
     [
       { code: 'CapsLock', label: 'Caps', width: 'w-18' },
@@ -46,8 +46,8 @@
       { code: 'KeyJ', label: 'J', finger: 'index-r' },
       { code: 'KeyK', label: 'K', finger: 'middle' },
       { code: 'KeyL', label: 'L', finger: 'ring' },
-      { code: 'Semicolon', label: ';', finger: 'pinky' },
-      { code: 'Quote', label: "'", finger: 'pinky' },
+      { code: 'Semicolon', label: ';', enSub: ':', zhSub: '；：', finger: 'pinky' },
+      { code: 'Quote', label: "'", enSub: '"', zhSub: '‘“', finger: 'pinky' },
       { code: 'Enter', label: 'Enter', width: 'w-22' },
     ],
     [
@@ -59,9 +59,9 @@
       { code: 'KeyB', label: 'B', finger: 'index-l' },
       { code: 'KeyN', label: 'N', finger: 'index-r' },
       { code: 'KeyM', label: 'M', finger: 'index-r' },
-      { code: 'Comma', label: ',', finger: 'middle' },
-      { code: 'Period', label: '.', finger: 'ring' },
-      { code: 'Slash', label: '/', finger: 'pinky' },
+      { code: 'Comma', label: ',', enSub: '<', zhSub: '，', finger: 'middle' },
+      { code: 'Period', label: '.', enSub: '>', zhSub: '。', finger: 'ring' },
+      { code: 'Slash', label: '/', enSub: '?', zhSub: '？', finger: 'pinky' },
       { code: 'ShiftRight', label: 'Shift', width: 'w-22' },
     ],
     [
@@ -90,12 +90,15 @@
   let keyElements = {};
   let containerEl = null;
   let audioCtx = null;
+  let currentLang = 'zh-TW';
   let lastHighlightArgs = { tokens: [], options: {} };
 
-  function render(container) {
+  function render(container, lang) {
     if (container) containerEl = container;
+    if (lang) currentLang = lang;
     if (!containerEl) return;
 
+    const isZh = currentLang !== 'en';
     containerEl.innerHTML = '';
     keyElements = {};
 
@@ -111,7 +114,16 @@
           keyEl.dataset.finger = k.finger;
         }
 
+        const subText = isZh ? (k.zhSub || '') : (k.enSub || '');
+        if (subText) {
+          const subSpan = document.createElement('span');
+          subSpan.className = 'kb-sub';
+          subSpan.textContent = subText;
+          keyEl.appendChild(subSpan);
+        }
+
         const mainSpan = document.createElement('span');
+        mainSpan.className = 'kb-main';
         mainSpan.textContent = k.label;
         keyEl.appendChild(mainSpan);
 
@@ -194,7 +206,13 @@
       activeEl.classList.add('target', 'target-next');
       const badge = activeEl.querySelector('.kb-step-badge');
       if (badge) {
-        badge.textContent = isSequence ? String(activeIdx + 1) : '';
+        if (isSequence) {
+          badge.textContent = String(activeIdx + 1);
+        } else if (opts.hintChar) {
+          badge.textContent = String(opts.hintChar);
+        } else {
+          badge.textContent = '';
+        }
       }
     }
 

@@ -462,7 +462,7 @@
       b.classList.toggle('active', b.dataset.assist === state.prefs.assistMode);
     });
 
-    Keyboard.render(dom.virtualKeyboard);
+    Keyboard.render(dom.virtualKeyboard, state.lang);
   }
 
   function getRoleEmoji(role) {
@@ -951,6 +951,7 @@
     Keyboard.highlightKeys(guide.keys, {
       activeIndex: activeStep,
       shiftKey: guide.shiftKey || null,
+      hintChar: guide.hintChar || '',
     });
 
     // 動態更新虛擬鍵盤標題列，清楚顯示「現在要按哪一顆鍵＋哪根手指」
@@ -958,16 +959,17 @@
       const nextKeyToken = guide.keys[Math.min(activeStep, guide.keys.length - 1)];
       const keyDisplay = nextKeyToken === 'SPACE' ? '空格 Space' : nextKeyToken;
       const fingerName = ImeData.getFingerName ? ImeData.getFingerName(nextKeyToken) : '對應手指';
+      const punctNote = guide.hintChar ? ` → 標點「${guide.hintChar}」` : '';
       if (guide.shiftKey) {
         const shiftSide = guide.shiftKey === 'ShiftRight' ? '右手 Shift' : '左手 Shift';
-        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${shiftSide} ＋ ${keyDisplay}】（${fingerName}）`;
+        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${shiftSide} ＋ ${keyDisplay}】${punctNote}（${fingerName}）`;
       } else if (guide.pinyinSeq) {
         const suffix = nextKeyToken === 'SPACE'
           ? `選字「${nextChar}」`
           : `拼音 ${guide.ruby}（第 ${activeStep + 1}/${guide.pinyinSeq.length} 碼）`;
         dom.keyboardTitle.textContent = `👉 下一個按鍵：【${keyDisplay}】${fingerName} · ${suffix}`;
       } else {
-        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${keyDisplay}】（${fingerName}）`;
+        dom.keyboardTitle.textContent = `👉 下一個按鍵：【${keyDisplay}】${punctNote}（${fingerName}）`;
       }
     } else if (dom.keyboardTitle) {
       dom.keyboardTitle.textContent = '五指指法引導鍵盤';
