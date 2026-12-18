@@ -1,8 +1,6 @@
 # TypeFlow · 字流中英文打字平臺
 
-專為校園教學設計的中、英文打字練習與課堂測評平臺。
 
-- 🌐 線上網址：https://fusoball-max.github.io/typeflow-typing/
 
 ## 主要特色
 - 支援繁體中文（古詩詞、詞彙、成語、短文與拼音提示）與英文分區練習
