@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216f" />
-  <link rel="stylesheet" href="css/style.css?v=20261216f" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218a" />
+  <link rel="stylesheet" href="css/style.css?v=20261218a" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -741,6 +741,12 @@
             <select id="adminClassFilter" class="select-input" aria-label="篩選班級">
               <option value="all">全部班級</option>
             </select>
+            <select id="adminSortSelect" class="select-input" aria-label="排序與登入篩選">
+              <option value="created">依建立時間</option>
+              <option value="last_login">依上次登入（最新優先）</option>
+              <option value="never_login">僅顯示尚未登入</option>
+              <option value="class_no">依班級座號</option>
+            </select>
             <button type="button" class="ghost-btn" id="adminRefreshBtn">↻ 重新整理</button>
           </div>
         </div>
@@ -790,6 +796,7 @@
                 <th>角色權限</th>
                 <th>班級 / 老師任教班級</th>
                 <th>座號</th>
+                <th>上次登入</th>
                 <th>帳號狀態</th>
                 <th>操作</th>
               </tr>
@@ -1500,13 +1507,13 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261216f"></script>
-  <script src="js/ime-data.js?v=20261216f"></script>
-  <script src="js/texts.js?v=20261216f"></script>
-  <script src="js/engine.js?v=20261216f"></script>
-  <script src="js/storage.js?v=20261216f"></script>
-  <script src="js/keyboard.js?v=20261216f"></script>
-  <script src="js/mindmap.js?v=20261216f"></script>
-  <script src="js/app.js?v=20261216f"></script>
+  <script src="js/config.js?v=20261218a"></script>
+  <script src="js/ime-data.js?v=20261218a"></script>
+  <script src="js/texts.js?v=20261218a"></script>
+  <script src="js/engine.js?v=20261218a"></script>
+  <script src="js/storage.js?v=20261218a"></script>
+  <script src="js/keyboard.js?v=20261218a"></script>
+  <script src="js/mindmap.js?v=20261218a"></script>
+  <script src="js/app.js?v=20261218a"></script>
 </body>
 </html>

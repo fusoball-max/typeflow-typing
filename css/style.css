@@ -3037,6 +3037,18 @@ button, input, textarea, select {
   color: var(--text-muted);
 }
 
+.login-time-cell {
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+
+.login-time-rel {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 /* ======================== 互動腦圖（心智圖）模塊樣式 ======================== */
 .mm-top-bar {
   display: flex;

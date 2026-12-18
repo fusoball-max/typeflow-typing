@@ -427,6 +427,7 @@
     adminSearchInput: document.getElementById('adminSearchInput'),
     adminRoleFilter: document.getElementById('adminRoleFilter'),
     adminClassFilter: document.getElementById('adminClassFilter'),
+    adminSortSelect: document.getElementById('adminSortSelect'),
     adminRefreshBtn: document.getElementById('adminRefreshBtn'),
     aStatTotal: document.getElementById('aStatTotal'),
     aStatAdmins: document.getElementById('aStatAdmins'),
@@ -2115,7 +2116,7 @@
       populateAdminClassFilter(list);
       filterAndPaintAdminTable();
     } catch (err) {
-      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="7">暫時無法載入帳號列表，請稍後重新整理再試。</td></tr>`;
+      dom.adminUsersTableBody.innerHTML = `<tr><td colspan="8">暫時無法載入帳號列表，請稍後重新整理再試。</td></tr>`;
     }
   }
 
@@ -2278,14 +2279,35 @@
     dom.pickClassesModal.classList.remove('hidden');
   }
 
+  function formatLastLoginCell(iso) {
+    if (!iso) {
+      return '<span class="grade-chip muted">尚未登入</span>';
+    }
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) {
+      return '<span class="grade-chip muted">尚未登入</span>';
+    }
+    const exact = formatDateShort(iso);
+    const diffMs = Date.now() - d.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    let rel = '';
+    if (diffMin < 5) rel = '剛剛';
+    else if (diffMin < 60) rel = `${diffMin} 分鐘前`;
+    else if (diffMin < 1440) rel = `${Math.floor(diffMin / 60)} 小時前`;
+    else rel = `${Math.floor(diffMin / 1440)} 天前`;
+    return `<div class="login-time-cell"><span class="mono">${escapeHtml(exact)}</span><span class="login-time-rel">${escapeHtml(rel)}</span></div>`;
+  }
+
   function filterAndPaintAdminTable() {
     const me = Storage.getUser();
     const q = (dom.adminSearchInput.value || '').trim().toLowerCase();
     const roleFilter = dom.adminRoleFilter.value;
     const classFilter = dom.adminClassFilter.value;
+    const sortMode = dom.adminSortSelect ? dom.adminSortSelect.value : 'created';
 
-    const filtered = state.adminUsersCache.filter((u) => {
+    let filtered = state.adminUsersCache.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (sortMode === 'never_login' && u.last_login_at) return false;
       if (classFilter !== 'all') {
         const userClasses = u.role === 'teacher' && Array.isArray(u.managed_classes) && u.managed_classes.length
           ? u.managed_classes
@@ -2300,6 +2322,20 @@
       const hay = `${u.display_name || ''} ${u.email || ''} ${u.class_name || ''} ${(u.managed_classes || []).join(' ')} ${u.student_no || ''}`.toLowerCase();
       return hay.includes(q);
     });
+
+    if (sortMode === 'last_login') {
+      filtered = filtered.slice().sort((a, b) => {
+        const ta = a.last_login_at ? new Date(a.last_login_at).getTime() : 0;
+        const tb = b.last_login_at ? new Date(b.last_login_at).getTime() : 0;
+        return tb - ta;
+      });
+    } else if (sortMode === 'class_no') {
+      filtered = filtered.slice().sort((a, b) => {
+        const ca = (a.class_name || 'ZZZ').localeCompare(b.class_name || 'ZZZ');
+        if (ca !== 0) return ca;
+        return (a.student_no || '').localeCompare(b.student_no || '', undefined, { numeric: true });
+      });
+    }
 
     state.adminFilteredUsers = filtered;
     dom.adminUsersEmpty.classList.toggle('hidden', filtered.length > 0);
@@ -2347,6 +2383,7 @@
             </td>
             <td>${classCellHtml}</td>
             <td><input type="text" class="admin-inline-input narrow" data-field="studentNo" value="${escapeHtml(u.student_no || '')}" placeholder="座號" maxlength="16" /></td>
+            <td>${formatLastLoginCell(u.last_login_at)}</td>
             <td>${statusChip}</td>
             <td>
               <div class="admin-row-actions">
@@ -3071,6 +3108,7 @@
   dom.adminSearchInput.addEventListener('input', filterAndPaintAdminTable);
   dom.adminRoleFilter.addEventListener('change', filterAndPaintAdminTable);
   dom.adminClassFilter.addEventListener('change', filterAndPaintAdminTable);
+  dom.adminSortSelect.addEventListener('change', filterAndPaintAdminTable);
 
   dom.adminExportUsersBtn.addEventListener('click', () => {
     const tag = dom.adminClassFilter.value === 'all' ? '全校' : dom.adminClassFilter.value;

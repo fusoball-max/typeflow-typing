@@ -233,6 +233,18 @@
     return currentUser;
   }
 
+  async function touchLastLogin(force) {
+    if (!supabaseClient || !currentUser || !currentUser.isCloud) return;
+    const sessionKey = 'typeflow_login_recorded_' + currentUser.id;
+    if (!force && sessionStorage.getItem(sessionKey) === '1') return;
+    try {
+      await supabaseClient.rpc('record_user_login');
+      sessionStorage.setItem(sessionKey, '1');
+    } catch {
+      // 若資料庫尚未新增 last_login_at，不影響正常登入流程
+    }
+  }
+
   async function init() {
     seedLocalDemoData();
     const cfg = window.TYPEFLOW_CONFIG && window.TYPEFLOW_CONFIG.supabase;
@@ -247,6 +259,7 @@
           const { data } = await supabaseClient.auth.getUser();
           if (data && data.user) {
             await hydrateCloudProfile(data.user);
+            touchLastLogin(false);
           } else if (sessionStorage.getItem('typeflow_guest_mode') === '1') {
             enterGuestMode();
           }
@@ -326,6 +339,8 @@
     const found = users.find((u) => u.role === role) || users[0];
     if (!found) throw new Error('找不到示範帳號');
     if (found.is_active === false) throw new Error('此示範帳號已停用');
+    found.last_login_at = new Date().toISOString();
+    writeJson(LS_KEYS.LOCAL_USERS, users);
     localStorage.setItem(LS_KEYS.LOCAL_SESSION, found.id);
     currentUser = {
       id: found.id,
@@ -349,7 +364,9 @@
     if (!authEmail) throw new Error('請輸入帳號');
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email: authEmail, password });
     if (error) throw error;
-    return hydrateCloudProfile(data.user);
+    const profile = await hydrateCloudProfile(data.user);
+    await touchLastLogin(true);
+    return profile;
   }
 
   async function signUp(email, password, displayName, className, studentNo) {
@@ -598,7 +615,7 @@
   }
 
   function exportUsersCsv(usersList, filenameTag) {
-    const headers = ['帳號', '姓名', '角色', '班級/任教班級', '座號', '帳號狀態', '建立時間'];
+    const headers = ['帳號', '姓名', '角色', '班級/任教班級', '座號', '帳號狀態', '上次登入時間', '建立時間'];
     const csvEscape = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const rows = [headers.map(csvEscape).join(',')];
 
@@ -613,6 +630,7 @@
         cls,
         u.student_no || '',
         u.is_active === false ? '已停用' : '啟用中',
+        u.last_login_at ? new Date(u.last_login_at).toLocaleString('zh-Hant') : '尚未登入',
         u.created_at ? new Date(u.created_at).toLocaleString('zh-Hant') : '',
       ].map(csvEscape).join(','));
     });
@@ -633,10 +651,19 @@
     }
 
     if (supabaseClient && currentUser.isCloud) {
-      const { data, error } = await supabaseClient
+      let { data, error } = await supabaseClient
         .from('profiles')
-        .select('id, email, display_name, role, class_name, managed_classes, student_no, is_active, created_at')
+        .select('id, email, display_name, role, class_name, managed_classes, student_no, is_active, created_at, last_login_at')
         .order('created_at', { ascending: false });
+      // 若尚未執行 last-login-migration.sql，自動降級查詢避免管理後台報錯
+      if (error && String(error.message || '').includes('last_login_at')) {
+        const fallback = await supabaseClient
+          .from('profiles')
+          .select('id, email, display_name, role, class_name, managed_classes, student_no, is_active, created_at')
+          .order('created_at', { ascending: false });
+        data = fallback.data;
+        error = fallback.error;
+      }
       if (error) throw error;
       return (data || []).map((u) => Object.assign({}, u, { email: formatAccountDisplay(u.email) }));
     }
