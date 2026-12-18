@@ -403,17 +403,14 @@
   async function updateOwnProfile(fields) {
     if (!currentUser) throw new Error('尚未登入');
     const displayName = (fields.displayName || '').trim().slice(0, 32);
-    const className = (fields.className || '').trim().slice(0, 32);
-    const studentNo = (fields.studentNo || '').trim().slice(0, 16);
     if (!displayName) throw new Error('姓名／暱稱不可為空');
 
+    // 班級與座號僅由管理員於後台維護，個人設定僅允許修改顯示名稱
     if (supabaseClient && currentUser.isCloud) {
       const { error } = await supabaseClient
         .from('profiles')
         .update({
           display_name: displayName,
-          class_name: className,
-          student_no: studentNo,
           updated_at: new Date().toISOString(),
         })
         .eq('id', currentUser.id);
@@ -423,16 +420,12 @@
       users.forEach((u) => {
         if (u.id === currentUser.id) {
           u.display_name = displayName;
-          u.class_name = className;
-          u.student_no = studentNo;
         }
       });
       writeJson(LS_KEYS.LOCAL_USERS, users);
     }
 
     currentUser.displayName = displayName;
-    currentUser.className = className;
-    currentUser.studentNo = studentNo;
     return currentUser;
   }
 

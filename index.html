@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeFlow · 字流中英文打字練習平臺</title>
   <meta name="description" content="支援繁體中文、簡體中文與英文的現代化打字練習平臺，具備開考前輸入法檢測、漏字對齊、防貼上作弊、拼音指法引導、成績單圖片匯出與三維排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218a" />
-  <link rel="stylesheet" href="css/style.css?v=20261218a" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218b" />
+  <link rel="stylesheet" href="css/style.css?v=20261218b" />
 </head>
 <body>
   <!-- 啟動載入過場（避免刷新時短暫閃回登入頁） -->
@@ -1087,15 +1087,18 @@
           <label for="profileDisplayNameInput">姓名／顯示暱稱</label>
           <input type="text" id="profileDisplayNameInput" maxlength="24" required />
         </div>
-        <div class="form-row-2">
-          <div class="form-field">
-            <label for="profileClassInput">班級</label>
-            <input type="text" id="profileClassInput" maxlength="24" placeholder="例如：P3A" />
+        <div id="profileStudentMetaRow" class="hidden">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="profileClassInput">班級（僅供檢視）</label>
+              <input type="text" id="profileClassInput" class="readonly-locked-input" maxlength="24" readonly disabled />
+            </div>
+            <div class="form-field">
+              <label for="profileStudentNoInput">座號／學號（僅供檢視）</label>
+              <input type="text" id="profileStudentNoInput" class="readonly-locked-input" maxlength="16" readonly disabled />
+            </div>
           </div>
-          <div class="form-field">
-            <label for="profileStudentNoInput">座號／學號</label>
-            <input type="text" id="profileStudentNoInput" maxlength="16" placeholder="例如：08" />
-          </div>
+          <p class="profile-lock-hint">班級與座號由管理員統一維護，學生不可自行更改。</p>
         </div>
         <p class="form-message hidden" id="profileUpdateMessage"></p>
         <div class="modal-footer spread">
@@ -1507,13 +1510,13 @@
     第二階段已改由 js/storage.js 在偵測到 js/config.js 金鑰後自動動態載入 @supabase/supabase-js@2，
     不需再手動取消註解。
   -->
-  <script src="js/config.js?v=20261218a"></script>
-  <script src="js/ime-data.js?v=20261218a"></script>
-  <script src="js/texts.js?v=20261218a"></script>
-  <script src="js/engine.js?v=20261218a"></script>
-  <script src="js/storage.js?v=20261218a"></script>
-  <script src="js/keyboard.js?v=20261218a"></script>
-  <script src="js/mindmap.js?v=20261218a"></script>
-  <script src="js/app.js?v=20261218a"></script>
+  <script src="js/config.js?v=20261218b"></script>
+  <script src="js/ime-data.js?v=20261218b"></script>
+  <script src="js/texts.js?v=20261218b"></script>
+  <script src="js/engine.js?v=20261218b"></script>
+  <script src="js/storage.js?v=20261218b"></script>
+  <script src="js/keyboard.js?v=20261218b"></script>
+  <script src="js/mindmap.js?v=20261218b"></script>
+  <script src="js/app.js?v=20261218b"></script>
 </body>
 </html>

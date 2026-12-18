@@ -3049,6 +3049,19 @@ button, input, textarea, select {
   margin-top: 2px;
 }
 
+.readonly-locked-input {
+  opacity: 0.78;
+  cursor: not-allowed;
+  background: var(--bg-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+.profile-lock-hint {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 /* ======================== 互動腦圖（心智圖）模塊樣式 ======================== */
 .mm-top-bar {
   display: flex;

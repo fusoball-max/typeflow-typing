@@ -220,6 +220,7 @@
     loggedInEmail: document.getElementById('loggedInEmail'),
     profileUpdateForm: document.getElementById('profileUpdateForm'),
     profileDisplayNameInput: document.getElementById('profileDisplayNameInput'),
+    profileStudentMetaRow: document.getElementById('profileStudentMetaRow'),
     profileClassInput: document.getElementById('profileClassInput'),
     profileStudentNoInput: document.getElementById('profileStudentNoInput'),
     profileUpdateMessage: document.getElementById('profileUpdateMessage'),
@@ -2695,8 +2696,12 @@
     dom.profileRoleBadge.textContent = `目前角色：${getRoleEmoji(user.role)} ${Storage.getRoleLabel(user.role)}`;
     dom.loggedInEmail.textContent = user.email || user.displayName;
     dom.profileDisplayNameInput.value = user.displayName || '';
-    dom.profileClassInput.value = user.className || '';
-    dom.profileStudentNoInput.value = user.studentNo || '';
+    const isStudent = user.role === 'student';
+    dom.profileStudentMetaRow.classList.toggle('hidden', !isStudent);
+    if (isStudent) {
+      dom.profileClassInput.value = user.className || '未分班';
+      dom.profileStudentNoInput.value = user.studentNo || '未設定';
+    }
     dom.profileUpdateMessage.classList.add('hidden');
     dom.ownNewPwdInput.value = '';
     dom.ownConfirmPwdInput.value = '';
@@ -2719,8 +2724,6 @@
     try {
       await Storage.updateOwnProfile({
         displayName: dom.profileDisplayNameInput.value,
-        className: dom.profileClassInput.value,
-        studentNo: dom.profileStudentNoInput.value,
       });
       updateAccountUI();
       dom.profileUpdateMessage.textContent = '✅ 個人資料已更新！';
